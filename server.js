@@ -11,7 +11,9 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const PI_API_KEY = process.env.PI_API_KEY || "";
 
-const DATA_DIR = path.join(__dirname, "data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join("/tmp", "smallcart-data")
+  : path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "smallcart-db.json");
 const PUBLIC_DIR = path.join(__dirname, "public");
 
