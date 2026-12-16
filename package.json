@@ -1,0 +1,13 @@
+﻿{
+  "name": "smallcart-pi-app",
+  "version": "1.0.0",
+  "description": "SmallCart local Pi face-to-face marketplace with tiered listing passes and Trust Score",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

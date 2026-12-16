@@ -1,0 +1,1404 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmallCart — Local Pi Meetup Marketplace</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding-bottom: 48px; }
+    header {
+      background: #1e293b; border-bottom: 1px solid #334155; padding: 14px 16px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    h1 { margin: 0; font-size: 19px; color: #fbbf24; }
+    .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .wrap { max-width: 1020px; margin: 14px auto; padding: 0 14px; }
+
+    /* Main Navigation Tabs */
+    .nav-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 8px;
+    }
+    .tab-btn {
+      background: transparent; color: #cbd5e1; border: 1px solid transparent;
+      border-radius: 8px; padding: 9px 14px; font-weight: bold; font-size: 13px; cursor: pointer;
+    }
+    .tab-btn:hover { background: #334155; color: #f8fafc; }
+    .tab-btn.active { background: #f59e0b; color: #0f172a; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+      padding: 14px; margin-bottom: 14px;
+    }
+    .test-card {
+      background: #172554; border: 1px dashed #60a5fa; border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: #f59e0b; color: #0f172a; border: none; border-radius: 8px;
+      padding: 8px 12px; font-weight: bold; font-size: 12px; cursor: pointer;
+    }
+    button:hover { background: #fbbf24; }
+    button.sec { background: #334155; color: #f8fafc; }
+    button.sec:hover { background: #475569; }
+    button.ok { background: #22c55e; color: #0f172a; }
+    button.danger { background: #ef4444; color: #fff; }
+    button.danger:hover { background: #f87171; }
+    button.link-btn {
+      background: none; border: none; padding: 0; color: #93c5fd;
+      text-decoration: underline; font-weight: bold; font-size: 12px; cursor: pointer;
+    }
+    input, select, textarea {
+      background: #0f172a; color: #f8fafc; border: 1px solid #475569;
+      border-radius: 8px; padding: 8px 10px; font-size: 12px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .stat-box {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px;
+    }
+    .stat-val { font-size: 20px; font-weight: bold; color: #fbbf24; margin-top: 4px; }
+    .item-card {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+      cursor: pointer; transition: border-color 0.15s, transform 0.15s;
+    }
+    .item-card:hover { border-color: #f59e0b; transform: translateY(-2px); }
+    .thumb-wrap { position: relative; margin-bottom: 8px; }
+    .thumb-img {
+      width: 100%; height: 150px; object-fit: cover; border-radius: 8px;
+      background: #1e293b; border: 1px solid #334155; display: block;
+    }
+    .photo-count-badge {
+      position: absolute; bottom: 8px; right: 8px; background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc; border: 1px solid #475569; border-radius: 999px;
+      padding: 2px 8px; font-size: 11px; font-weight: bold;
+    }
+    .thumb-placeholder {
+      width: 100%; height: 150px; border-radius: 8px; background: #1e293b;
+      border: 1px dashed #475569; display: flex;
+      align-items: center; justify-content: center; color: #94a3b8; font-size: 12px;
+    }
+    .preview-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .preview-thumb {
+      width: 64px; height: 48px; object-fit: cover; border-radius: 6px;
+      border: 1px solid #475569;
+    }
+    .price { color: #fbbf24; font-weight: bold; font-size: 15px; }
+    .trust {
+      display: inline-block; background: #172554; color: #93c5fd; border: 1px solid #3b82f6;
+      border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: bold;
+    }
+    .muted { font-size: 12px; color: #94a3b8; }
+    .review-row {
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+      padding: 10px; margin-bottom: 8px;
+    }
+    .bar-bg {
+      width: 100%; height: 8px; background: #0f172a; border-radius: 999px;
+      overflow: hidden; border: 1px solid #334155; margin-top: 6px;
+    }
+    .bar-fill { height: 100%; background: #22c55e; }
+
+    /* Pi Chat & Public Portfolio Modals */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.85); display: none;
+      align-items: center; justify-content: center; padding: 14px; z-index: 120; overflow-y: auto;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      background: #1e293b; border: 1px solid #475569; border-radius: 12px;
+      max-width: 520px; width: 100%; padding: 16px; max-height: 90vh; overflow-y: auto;
+    }
+    .copy-box {
+      background: #0f172a; border: 1px dashed #64748b; border-radius: 8px;
+      padding: 10px; font-size: 12px; margin: 8px 0; word-break: break-word;
+    }
+
+    /* Fullscreen Listing Detail + Slideshow Modal */
+    .fs-modal {
+      position: fixed; inset: 0; background: #020617; display: none;
+      flex-direction: column; z-index: 100; overflow-y: auto;
+    }
+    .fs-modal.open { display: flex; }
+    .fs-topbar {
+      background: #1e293b; border-bottom: 1px solid #334155; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .fs-body {
+      display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px;
+      max-width: 1280px; width: 100%; margin: 0 auto; padding: 16px; flex: 1;
+    }
+    @media (max-width: 820px) {
+      .fs-body { grid-template-columns: 1fr; }
+    }
+    .viewer-panel {
+      background: #0f172a; border: 1px solid #334155; border-radius: 12px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .viewer-toolbar {
+      background: #1e293b; border-bottom: 1px solid #334155; padding: 8px 12px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .viewer-stage {
+      position: relative; width: 100%; height: 430px; background: #020617;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      user-select: none; touch-action: none;
+    }
+    .viewer-stage img {
+      max-width: 95%; max-height: 95%; object-fit: contain;
+      transform-origin: center center; transition: transform 0.12s ease-out;
+      cursor: grab;
+    }
+    .viewer-stage img.dragging { cursor: grabbing; transition: none; }
+    .slide-nav-btn {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      background: rgba(15, 23, 42, 0.85); color: #f8fafc; border: 1px solid #475569;
+      border-radius: 999px; width: 38px; height: 38px; font-size: 16px;
+      display: flex; align-items: center; justify-content: center; z-index: 5;
+    }
+    .slide-nav-btn:hover { background: #f59e0b; color: #0f172a; }
+    .slide-prev { left: 10px; }
+    .slide-next { right: 10px; }
+    .fs-thumbs {
+      display: flex; gap: 8px; padding: 10px; overflow-x: auto;
+      background: #0f172a; border-top: 1px solid #334155;
+    }
+    .fs-thumb-btn {
+      padding: 0; border: 2px solid transparent; border-radius: 6px;
+      background: none; width: 64px; height: 48px; flex-shrink: 0; overflow: hidden;
+    }
+    .fs-thumb-btn.active { border-color: #fbbf24; }
+    .fs-thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-panel {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    }
+    .detail-desc {
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+      padding: 12px; font-size: 13px; line-height: 1.5; color: #e2e8f0; white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SmallCart</h1>
+      <div class="sub">Pi Face-to-Face Marketplace • First Month Free (5 Listings) • 1 Pi (20) / 2 Pi (50) / +0.05 Pi Slot</div>
+    </div>
+    <div class="row">
+      <span id="user-badge" class="muted">Not signed in</span>
+      <button id="login-btn" onclick="loginWithPi()">Sign in with Pi</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="localhost-test-bar" class="test-card" style="display:none;">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <strong style="color:#93c5fd;">Localhost Sandbox Tester</strong>
+          <div class="muted" style="color:#dbeafe;">Test your 30-day free trial (5 listings), plan upgrades, buyer ratings, or reset anytime.</div>
+        </div>
+        <div class="row">
+          <select id="test-user-select">
+            <option value="TestSeller">TestSeller (Seller)</option>
+            <option value="TestBuyer">TestBuyer (Buyer)</option>
+          </select>
+          <button class="ok" onclick="loginAsTestUser()">Test Sign In</button>
+          <button class="danger" onclick="runTestAction('reset_trial')">Reset 30-Day Trial (5 Listings)</button>
+          <button class="sec" onclick="runTestAction('expire_trial')">Simulate Expired Trial</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dedicated Navigation Tabs -->
+    <nav class="nav-tabs" aria-label="SmallCart Sections">
+      <button id="tab-btn-search" class="tab-btn active" onclick="switchTab('search')">🔍 Marketplace & Search</button>
+      <button id="tab-btn-listings" class="tab-btn" onclick="switchTab('listings')">📦 Post & My Listings</button>
+      <button id="tab-btn-portfolio" class="tab-btn" onclick="switchTab('portfolio')">🛡️ Buyer & Seller Portfolio</button>
+    </nav>
+
+    <div id="status-msg" class="muted" style="color:#4ade80;margin-bottom:10px;"></div>
+
+    <!-- TAB 1: MARKETPLACE & SEARCH -->
+    <section id="tab-search" class="tab-panel active">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <div>
+            <strong>Search Marketplace</strong>
+            <div class="muted">Filter by item, city, or seller — click any card for full-screen slideshow & zoom.</div>
+          </div>
+          <div class="row">
+            <input id="search-input" placeholder="Search item, city, @seller..." oninput="loadListings()" style="min-width:210px;" />
+            <select id="filter-category" onchange="loadListings()">
+              <option value="All">All Categories</option>
+              <option value="General">General</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Home">Home</option>
+              <option value="Vehicles">Vehicles</option>
+              <option value="Services">Services</option>
+            </select>
+            <button type="button" class="sec" onclick="clearSearchFilters()">Clear</button>
+          </div>
+        </div>
+        <div id="listings-grid" class="grid">Loading...</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: POST & MY LISTINGS -->
+    <section id="tab-listings" class="tab-panel">
+      <div id="listing-form-card" class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong id="form-heading">Post a New Listing</strong>
+          <button id="cancel-edit-btn" type="button" class="sec" style="display:none;" onclick="cancelEdit()">Cancel Edit</button>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <input id="title-input" placeholder="Item name (e.g. Used Bicycle)" style="flex:1;min-width:170px;" />
+          <input id="price-input" type="number" step="0.01" min="0" placeholder="Price in Pi" style="width:110px;" />
+          <select id="category-input">
+            <option value="General">General</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Home">Home</option>
+            <option value="Vehicles">Vehicles</option>
+            <option value="Services">Services</option>
+          </select>
+          <input id="city-input" placeholder="City / Meetup Area" style="width:150px;" />
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <label class="muted">Product Photos (up to 5 for slideshow):</label>
+          <input id="thumb-input" type="file" accept="image/*" multiple onchange="handleThumbSelect(event)" />
+          <div id="thumb-preview-strip" class="preview-strip"></div>
+          <button type="button" class="sec" onclick="clearThumbnail()">Clear Photos</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <textarea id="desc-input" rows="2" placeholder="Describe item condition & preferred public meetup spot..." style="flex:1;min-width:220px;"></textarea>
+          <button id="submit-listing-btn" onclick="submitListingForm()">Publish Listing</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <div>
+            <strong>My Active Listings</strong>
+            <div id="my-slots-inline" class="muted">Sign in to manage your active listings and slots.</div>
+          </div>
+          <button type="button" class="sec" onclick="switchTab('portfolio')">Manage Pass & Slots →</button>
+        </div>
+        <div id="my-listings-grid" class="grid">
+          <p class="muted">Sign in to view and manage your listings.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BUYER & SELLER PORTFOLIO + ACCOUNT DETAILS -->
+    <section id="tab-portfolio" class="tab-panel">
+      <div id="portfolio-unauth" class="card">
+        <strong>Sign in to View Your Buyer & Seller Portfolio</strong>
+        <p class="muted">
+          Your portfolio tracks your Pi account details, 30-day free trial or monthly listing pass, extra 0.05 Pi slots, Seller Trust Score breakdown, and Buyer meetup ratings.
+        </p>
+        <button onclick="loginWithPi()">Sign in with Pi</button>
+      </div>
+
+      <div id="portfolio-content" style="display:none;">
+        <!-- Account & Subscription Card -->
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+            <div>
+              <strong style="font-size:16px;color:#fbbf24;" id="pf-username">@Pioneer</strong>
+              <div class="muted" id="pf-account-age">Member since —</div>
+            </div>
+            <div class="row">
+              <button onclick="buyPlan('plan_1pi', 1, 'SmallCart 1 Pi/mo Pass (20 Listings)')">1 Pi / mo (20 Slots)</button>
+              <button onclick="buyPlan('plan_2pi', 2, 'SmallCart 2 Pi/mo Pass (50 Listings)')">2 Pi / mo (50 Slots)</button>
+              <input id="extra-qty" type="number" min="1" max="100" value="1" style="width:66px;" title="Number of extra slots" />
+              <button class="ok" onclick="buyExtraSlots()">+0.05 Pi / Slot</button>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="muted">Current Subscription</div>
+              <div class="stat-val" id="pf-plan-name" style="font-size:15px;">—</div>
+              <div class="muted" id="pf-plan-expiry" style="margin-top:4px;">—</div>
+            </div>
+            <div class="stat-box">
+              <div class="muted">Listing Slots Used</div>
+              <div class="stat-val" id="pf-slots-used">0 / 5</div>
+              <div class="muted" id="pf-slots-detail" style="margin-top:4px;">—</div>
+            </div>
+            <div class="stat-box">
+              <div class="muted">Seller Trust Score</div>
+              <div class="stat-val" id="pf-trust-score">20 / 100</div>
+              <div class="muted" id="pf-rating-avg" style="margin-top:4px;">No ratings yet</div>
+            </div>
+            <div class="stat-box">
+              <div class="muted">Completed Deals</div>
+              <div class="stat-val" id="pf-deals-summary">0 Sold / 0 Rated</div>
+              <div class="muted" style="margin-top:4px;">Seller + Buyer activity</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trust Score Breakdown -->
+        <div class="card">
+          <strong>Trust Score Breakdown (100 Points Max)</strong>
+          <div class="muted" style="margin-top:4px;">How your SmallCart Trust Score is calculated for buyers and sellers:</div>
+          <div id="pf-trust-breakdown" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- Seller Portfolio -->
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <strong>Seller Portfolio — Reviews Received & Sold History</strong>
+            <span class="muted" id="pf-seller-count">0 reviews</span>
+          </div>
+          <div id="pf-seller-reviews"></div>
+          <div style="margin-top:12px;">
+            <strong style="font-size:13px;">Sold Items History</strong>
+            <div id="pf-sold-list" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <!-- Buyer Portfolio -->
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <strong>Buyer Portfolio — Meetup Ratings You Gave</strong>
+            <span class="muted" id="pf-buyer-count">0 ratings given</span>
+          </div>
+          <div id="pf-buyer-reviews"></div>
+        </div>
+
+        <!-- Subscription & Slot Payment History -->
+        <div class="card">
+          <strong>Subscription & Slot Payment History</strong>
+          <div id="pf-payments-list" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Fullscreen Listing Detail + Slideshow + Zoom + Download Modal -->
+  <div id="fullscreen-modal" class="fs-modal">
+    <div class="fs-topbar">
+      <div class="row">
+        <strong id="fs-top-title" style="font-size:16px;color:#fbbf24;">Listing Details</strong>
+        <span id="fs-top-meta" class="muted"></span>
+      </div>
+      <button class="sec" onclick="closeFullscreenModal()">✕ Close Full Screen</button>
+    </div>
+
+    <div class="fs-body">
+      <div class="viewer-panel">
+        <div class="viewer-toolbar">
+          <div class="row">
+            <span id="fs-slide-counter" class="muted">Photo 1 of 1</span>
+          </div>
+          <div class="row">
+            <button type="button" class="sec" onclick="changeZoom(-0.25)">Zoom Out (-)</button>
+            <span id="fs-zoom-label" class="muted" style="min-width:44px;text-align:center;">100%</span>
+            <button type="button" class="sec" onclick="changeZoom(0.25)">Zoom In (+)</button>
+            <button type="button" class="sec" onclick="resetZoom()">Reset</button>
+            <button type="button" class="ok" onclick="downloadCurrentSlide()">Download Photo</button>
+          </div>
+        </div>
+
+        <div id="viewer-stage" class="viewer-stage" onwheel="handleStageWheel(event)">
+          <button id="slide-prev-btn" type="button" class="slide-nav-btn slide-prev" onclick="stepSlide(-1)">‹</button>
+          <img id="fs-main-img" src="" alt="Product photo" onmousedown="startDrag(event)" />
+          <div id="fs-no-photo" class="muted" style="display:none;">No photos uploaded for this listing.</div>
+          <button id="slide-next-btn" type="button" class="slide-nav-btn slide-next" onclick="stepSlide(1)">›</button>
+        </div>
+
+        <div id="fs-thumbs" class="fs-thumbs"></div>
+      </div>
+
+      <div class="detail-panel">
+        <div>
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <span id="fs-price" class="price" style="font-size:22px;">0 Pi</span>
+            <span id="fs-trust-badge" class="trust">Trust 0/100</span>
+          </div>
+          <h2 id="fs-title" style="margin:4px 0 8px 0;font-size:20px;"></h2>
+          <div id="fs-submeta" class="muted" style="margin-bottom:12px;"></div>
+
+          <strong style="font-size:13px;color:#fbbf24;">Item Description & Meetup Details</strong>
+          <div id="fs-description" class="detail-desc" style="margin-top:6px;"></div>
+
+          <div class="copy-box" style="margin-top:12px;">
+            <div>
+              <strong>Seller:</strong>
+              <button type="button" id="fs-seller-btn" class="link-btn">@Seller</button>
+            </div>
+            <div id="fs-seller-stats" class="muted" style="margin-top:4px;"></div>
+            <div id="fs-posted-date" class="muted" style="margin-top:4px;"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="row" style="margin-bottom:10px;">
+            <button id="fs-chat-btn">Pi Chat & Meetup / Rate Seller</button>
+          </div>
+          <div id="fs-owner-actions" class="row" style="display:none;">
+            <button id="fs-edit-btn" class="sec">Edit Listing</button>
+            <button id="fs-sold-btn" class="sec">Mark Sold</button>
+            <button id="fs-remove-btn" class="danger">Remove Listing</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Public Seller Portfolio Modal -->
+  <div id="public-portfolio-modal" class="modal-bg" onclick="closePublicPortfolio()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="row" style="justify-content:space-between;">
+        <strong style="font-size:16px;color:#fbbf24;" id="pub-pf-title">@Seller Portfolio</strong>
+        <button class="sec" onclick="closePublicPortfolio()">Close</button>
+      </div>
+      <div id="pub-pf-body" style="margin-top:10px;">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Pi Chat & Seller Rating Modal -->
+  <div id="chat-modal" class="modal-bg" onclick="closeModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <strong style="font-size:15px;color:#fbbf24;">Contact Seller on Pi Chat</strong>
+      <p class="muted" style="margin:6px 0;">
+        Meet in a busy public place and inspect the item before transferring Pi. SmallCart does not hold escrow funds.
+      </p>
+      <div class="copy-box">
+        <div><strong>Seller Pi Username:</strong> <span id="modal-seller-name"></span></div>
+        <div class="muted" id="modal-seller-trust" style="margin-top:4px;"></div>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <button onclick="copySellerUsername()">Copy @Username</button>
+        <button class="sec" onclick="copyMeetupTemplate()">Copy Intro Message</button>
+      </div>
+      <div id="modal-message-preview" class="copy-box"></div>
+      <hr style="border-color:#334155;margin:12px 0;" />
+      <strong style="font-size:13px;">Completed a meetup deal? Rate Seller Trust</strong>
+      <div class="row" style="margin-top:8px;">
+        <select id="review-rating">
+          <option value="5">5 ★ Great Meetup</option>
+          <option value="4">4 ★ Smooth Deal</option>
+          <option value="3">3 ★ Okay</option>
+          <option value="2">2 ★ Below Expected</option>
+          <option value="1">1 ★ Poor</option>
+        </select>
+        <input id="review-note" placeholder="Short note (optional)" style="flex:1;" />
+        <button class="ok" onclick="submitReview()">Rate</button>
+      </div>
+      <div style="text-align:right;margin-top:12px;">
+        <button class="sec" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const IS_SANDBOX = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    window.Pi?.init({ version: "2.0", sandbox: IS_SANDBOX });
+
+    if (IS_SANDBOX) {
+      document.getElementById("localhost-test-bar").style.display = "block";
+    }
+
+    let currentAuth = null;
+    let currentUser = null;
+    let activeListingForModal = null;
+    let selectedImages = [];
+    let editingListingId = null;
+    let allActiveListings = [];
+
+    // Fullscreen slideshow + zoom/pan state
+    let fsListing = null;
+    let fsSlideIndex = 0;
+    let fsZoom = 1;
+    let fsPanX = 0;
+    let fsPanY = 0;
+    let isDraggingImg = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    function setStatus(msg) {
+      document.getElementById("status-msg").textContent = msg;
+    }
+
+    function switchTab(tabName) {
+      ["search", "listings", "portfolio"].forEach((name) => {
+        document.getElementById(`tab-${name}`).classList.toggle("active", name === tabName);
+        document.getElementById(`tab-btn-${name}`).classList.toggle("active", name === tabName);
+      });
+      if (tabName === "portfolio") {
+        loadMyPortfolio();
+      } else if (tabName === "listings") {
+        renderMyListings();
+      }
+    }
+
+    function clearSearchFilters() {
+      document.getElementById("search-input").value = "";
+      document.getElementById("filter-category").value = "All";
+      loadListings();
+    }
+
+    function renderFormPreviews() {
+      const strip = document.getElementById("thumb-preview-strip");
+      strip.innerHTML = selectedImages
+        .map((src, idx) => `<img class="preview-thumb" src="${src}" alt="Photo ${idx + 1}" />`)
+        .join("");
+    }
+
+    function clearThumbnail() {
+      selectedImages = [];
+      const input = document.getElementById("thumb-input");
+      if (input) input.value = "";
+      renderFormPreviews();
+    }
+
+    function compressImageFile(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxWidth = 800;
+            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleThumbSelect(event) {
+      const files = Array.from(event.target.files || []).slice(0, 5);
+      if (files.length === 0) return;
+      const compressed = await Promise.all(files.map(compressImageFile));
+      selectedImages = compressed;
+      renderFormPreviews();
+    }
+
+    function startEditListing(item) {
+      closeFullscreenModal();
+      switchTab("listings");
+      editingListingId = item.id;
+      document.getElementById("form-heading").textContent = `Editing Listing: ${item.title}`;
+      document.getElementById("submit-listing-btn").textContent = "Save Changes";
+      document.getElementById("cancel-edit-btn").style.display = "inline-block";
+
+      document.getElementById("title-input").value = item.title || "";
+      document.getElementById("price-input").value = item.pricePi ?? "";
+      document.getElementById("category-input").value = item.category || "General";
+      document.getElementById("city-input").value = item.city || "";
+      document.getElementById("desc-input").value = item.description || "";
+
+      selectedImages = Array.isArray(item.images) && item.images.length > 0
+        ? [...item.images]
+        : item.thumbnailDataUrl
+        ? [item.thumbnailDataUrl]
+        : [];
+      renderFormPreviews();
+
+      document.getElementById("listing-form-card").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function cancelEdit() {
+      editingListingId = null;
+      document.getElementById("form-heading").textContent = "Post a New Listing";
+      document.getElementById("submit-listing-btn").textContent = "Publish Listing";
+      document.getElementById("cancel-edit-btn").style.display = "none";
+
+      document.getElementById("title-input").value = "";
+      document.getElementById("price-input").value = "";
+      document.getElementById("category-input").value = "General";
+      document.getElementById("city-input").value = "";
+      document.getElementById("desc-input").value = "";
+      clearThumbnail();
+    }
+
+    /* Fullscreen Listing Detail + Slideshow + Zoom + Download */
+    function applyImageTransform() {
+      const img = document.getElementById("fs-main-img");
+      img.style.transform = `translate(${fsPanX}px, ${fsPanY}px) scale(${fsZoom})`;
+      document.getElementById("fs-zoom-label").textContent = `${Math.round(fsZoom * 100)}%`;
+    }
+
+    function resetZoom() {
+      fsZoom = 1;
+      fsPanX = 0;
+      fsPanY = 0;
+      applyImageTransform();
+    }
+
+    function changeZoom(delta) {
+      fsZoom = Math.min(4, Math.max(0.5, Number((fsZoom + delta).toFixed(2))));
+      if (fsZoom <= 1) {
+        fsPanX = 0;
+        fsPanY = 0;
+      }
+      applyImageTransform();
+    }
+
+    function handleStageWheel(event) {
+      if (!fsListing || !(fsListing.images && fsListing.images.length)) return;
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.2 : -0.2);
+    }
+
+    function startDrag(event) {
+      if (fsZoom <= 1) return;
+      event.preventDefault();
+      isDraggingImg = true;
+      dragStartX = event.clientX - fsPanX;
+      dragStartY = event.clientY - fsPanY;
+      document.getElementById("fs-main-img").classList.add("dragging");
+    }
+
+    window.addEventListener("mousemove", (event) => {
+      if (!isDraggingImg) return;
+      fsPanX = event.clientX - dragStartX;
+      fsPanY = event.clientY - dragStartY;
+      applyImageTransform();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isDraggingImg) return;
+      isDraggingImg = false;
+      document.getElementById("fs-main-img").classList.remove("dragging");
+    });
+
+    function renderSlideshow() {
+      if (!fsListing) return;
+      const imgs = Array.isArray(fsListing.images) && fsListing.images.length > 0
+        ? fsListing.images
+        : fsListing.thumbnailDataUrl
+        ? [fsListing.thumbnailDataUrl]
+        : [];
+
+      const mainImg = document.getElementById("fs-main-img");
+      const noPhoto = document.getElementById("fs-no-photo");
+      const counter = document.getElementById("fs-slide-counter");
+      const prevBtn = document.getElementById("slide-prev-btn");
+      const nextBtn = document.getElementById("slide-next-btn");
+      const thumbsWrap = document.getElementById("fs-thumbs");
+
+      resetZoom();
+
+      if (imgs.length === 0) {
+        mainImg.style.display = "none";
+        noPhoto.style.display = "block";
+        counter.textContent = "No Photos";
+        prevBtn.style.display = "none";
+        nextBtn.style.display = "none";
+        thumbsWrap.innerHTML = "";
+        return;
+      }
+
+      fsSlideIndex = ((fsSlideIndex % imgs.length) + imgs.length) % imgs.length;
+      mainImg.style.display = "block";
+      noPhoto.style.display = "none";
+      mainImg.src = imgs[fsSlideIndex];
+      counter.textContent = `Photo ${fsSlideIndex + 1} of ${imgs.length}`;
+
+      const showArrows = imgs.length > 1 ? "flex" : "none";
+      prevBtn.style.display = showArrows;
+      nextBtn.style.display = showArrows;
+
+      thumbsWrap.innerHTML = imgs
+        .map(
+          (src, idx) => `
+          <button type="button" class="fs-thumb-btn ${idx === fsSlideIndex ? "active" : ""}" onclick="goToSlide(${idx})">
+            <img src="${src}" alt="Slide ${idx + 1}" />
+          </button>
+        `
+        )
+        .join("");
+    }
+
+    function stepSlide(step) {
+      fsSlideIndex += step;
+      renderSlideshow();
+    }
+
+    function goToSlide(idx) {
+      fsSlideIndex = idx;
+      renderSlideshow();
+    }
+
+    function downloadCurrentSlide() {
+      if (!fsListing) return;
+      const imgs = Array.isArray(fsListing.images) && fsListing.images.length > 0
+        ? fsListing.images
+        : fsListing.thumbnailDataUrl
+        ? [fsListing.thumbnailDataUrl]
+        : [];
+      if (imgs.length === 0) {
+        alert("No photo available to download.");
+        return;
+      }
+      const dataUrl = imgs[fsSlideIndex];
+      const safeName = (fsListing.title || "smallcart-item")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `${safeName || "smallcart-item"}-photo-${fsSlideIndex + 1}.jpg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function openFullscreenListing(item) {
+      fsListing = item;
+      fsSlideIndex = 0;
+
+      document.getElementById("fs-top-title").textContent = item.title;
+      document.getElementById("fs-top-meta").textContent = `${item.category} • ${item.city}`;
+      document.getElementById("fs-price").textContent = `${item.pricePi} Pi`;
+      document.getElementById("fs-trust-badge").textContent = `Trust ${item.sellerTrustScore}/100`;
+      document.getElementById("fs-title").textContent = item.title;
+      document.getElementById("fs-submeta").textContent = `Category: ${item.category} • Meetup Location: ${item.city}`;
+      document.getElementById("fs-description").textContent = item.description || "No additional description provided.";
+
+      const sellerBtn = document.getElementById("fs-seller-btn");
+      sellerBtn.textContent = `@${item.sellerUsername} (View Portfolio)`;
+      sellerBtn.onclick = () => openPublicPortfolio(item.sellerUsername);
+
+      document.getElementById("fs-seller-stats").textContent =
+        `Trust Score: ${item.sellerTrustScore}/100 • ${item.sellerCompletedDeals} completed deals` +
+        (item.sellerRatingAvg ? ` • ${item.sellerRatingAvg} ★` : "");
+      document.getElementById("fs-posted-date").textContent =
+        `Posted: ${new Date(item.createdAt).toLocaleString()}`;
+
+      document.getElementById("fs-chat-btn").onclick = () => openChatModal(item);
+
+      const isMine = currentUser && item.sellerUid === currentUser.uid;
+      const ownerBox = document.getElementById("fs-owner-actions");
+      if (isMine) {
+        ownerBox.style.display = "flex";
+        document.getElementById("fs-edit-btn").onclick = () => startEditListing(item);
+        document.getElementById("fs-sold-btn").onclick = () => {
+          closeFullscreenModal();
+          markSold(item.id);
+        };
+        document.getElementById("fs-remove-btn").onclick = () => {
+          closeFullscreenModal();
+          removeListing(item.id, item.title);
+        };
+      } else {
+        ownerBox.style.display = "none";
+      }
+
+      renderSlideshow();
+      document.getElementById("fullscreen-modal").classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeFullscreenModal() {
+      document.getElementById("fullscreen-modal").classList.remove("open");
+      document.body.style.overflow = "";
+      fsListing = null;
+    }
+
+    window.addEventListener("keydown", (event) => {
+      if (!fsListing) return;
+      if (event.key === "Escape") closeFullscreenModal();
+      else if (event.key === "ArrowRight") stepSlide(1);
+      else if (event.key === "ArrowLeft") stepSlide(-1);
+      else if (event.key === "+" || event.key === "=") changeZoom(0.25);
+      else if (event.key === "-") changeZoom(-0.25);
+    });
+
+    function formatPlanLabel(tier) {
+      if (tier === "free_trial") return "30-Day Free Trial (5 Listings)";
+      if (tier === "starter_1pi") return "1 Pi/mo Pass (20 Listings)";
+      if (tier === "pro_2pi") return "2 Pi/mo Pass (50 Listings)";
+      return "Expired";
+    }
+
+    function renderUserState() {
+      const badge = document.getElementById("user-badge");
+      const mySlotsInline = document.getElementById("my-slots-inline");
+      if (!currentUser) {
+        badge.textContent = "Not signed in";
+        mySlotsInline.textContent = "Sign in to manage your active listings and slots.";
+        document.getElementById("portfolio-unauth").style.display = "block";
+        document.getElementById("portfolio-content").style.display = "none";
+        return;
+      }
+      badge.textContent = `@${currentUser.username} • Trust ${currentUser.trustScore}/100`;
+      mySlotsInline.textContent = `Plan: ${formatPlanLabel(currentUser.planTier)} • Slots Used: ${currentUser.activeCount} / ${currentUser.maxActiveListings} (${currentUser.remainingSlots} left)`;
+      document.getElementById("portfolio-unauth").style.display = "none";
+      document.getElementById("portfolio-content").style.display = "block";
+      renderMyListings();
+      loadMyPortfolio();
+    }
+
+    async function loadMyPortfolio() {
+      if (!currentAuth?.accessToken) return;
+      const resp = await fetch("/api/auth/portfolio/me", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: currentAuth.accessToken })
+      });
+      const data = await resp.json();
+      if (!data.ok || !data.portfolio) return;
+
+      const { account, trust, sellerPortfolio, buyerPortfolio, payments } = data.portfolio;
+      document.getElementById("pf-username").textContent = `@${account.username}`;
+      document.getElementById("pf-account-age").textContent =
+        `Joined ${new Date(account.createdAt).toLocaleDateString()} (${account.ageDays} days on SmallCart)`;
+
+      const expStr = account.planExpiresAt ? new Date(account.planExpiresAt).toLocaleDateString() : "N/A";
+      document.getElementById("pf-plan-name").textContent = formatPlanLabel(account.planTier);
+      document.getElementById("pf-plan-expiry").textContent =
+        account.planActive ? `Active until ${expStr}` : `Expired on ${expStr}`;
+
+      document.getElementById("pf-slots-used").textContent =
+        `${account.activeCount} / ${account.maxActiveListings}`;
+      document.getElementById("pf-slots-detail").textContent =
+        `${account.baseLimit} plan + ${account.extraSlots} extra (${account.remainingSlots} left)`;
+
+      document.getElementById("pf-trust-score").textContent = `${trust.trustScore} / 100`;
+      document.getElementById("pf-rating-avg").textContent =
+        trust.ratingAvg ? `${trust.ratingAvg} ★ across ${trust.completedDeals} deals` : "No buyer ratings yet";
+
+      document.getElementById("pf-deals-summary").textContent =
+        `${account.soldCount} Sold / ${buyerPortfolio.dealsRatedCount} Rated`;
+
+      const b = trust.breakdown;
+      const rows = [
+        { label: "Verified Pi Network Login", pts: b.verifiedPiLogin, max: 20 },
+        { label: "Active Paid Seller Pass (1 Pi / 2 Pi)", pts: b.activePaidPass, max: 15 },
+        { label: "Account Tenure on SmallCart", pts: b.accountTenure, max: 15 },
+        { label: "Completed Meetup Deals (5 pts/deal)", pts: b.completedMeetups, max: 30 },
+        { label: "Buyer Star Rating Quality", pts: b.buyerStarRating, max: 20 }
+      ];
+      document.getElementById("pf-trust-breakdown").innerHTML = rows
+        .map(
+          (r) => `
+          <div style="margin-bottom:8px;">
+            <div class="row" style="justify-content:space-between;">
+              <span class="muted" style="color:#e2e8f0;">${r.label}</span>
+              <span class="muted"><strong>${r.pts} / ${r.max} pts</strong></span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${Math.round((r.pts / r.max) * 100)}%;"></div></div>
+          </div>
+        `
+        )
+        .join("");
+
+      document.getElementById("pf-seller-count").textContent =
+        `${sellerPortfolio.reviewsReceived.length} review(s)`;
+      document.getElementById("pf-seller-reviews").innerHTML =
+        sellerPortfolio.reviewsReceived.length === 0
+          ? `<p class="muted">No buyer reviews received yet.</p>`
+          : sellerPortfolio.reviewsReceived
+              .map(
+                (r) => `
+                <div class="review-row">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} • ${r.listingTitle}</strong>
+                    <span class="muted">from @${r.buyerUsername} • ${new Date(r.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  <div class="muted" style="color:#cbd5e1;margin-top:4px;">${r.note || "Smooth meetup deal."}</div>
+                </div>
+              `
+              )
+              .join("");
+
+      document.getElementById("pf-sold-list").innerHTML =
+        sellerPortfolio.soldListings.length === 0
+          ? `<p class="muted">No items marked sold yet.</p>`
+          : sellerPortfolio.soldListings
+              .map(
+                (s) => `
+                <div class="review-row">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>${s.title} (${s.pricePi} Pi)</strong>
+                    <span class="muted">Sold ${s.soldAt ? new Date(s.soldAt).toLocaleDateString() : ""} • ${s.city}</span>
+                  </div>
+                </div>
+              `
+              )
+              .join("");
+
+      document.getElementById("pf-buyer-count").textContent =
+        `${buyerPortfolio.reviewsGiven.length} rating(s) given`;
+      document.getElementById("pf-buyer-reviews").innerHTML =
+        buyerPortfolio.reviewsGiven.length === 0
+          ? `<p class="muted">You haven't rated any seller meetups yet.</p>`
+          : buyerPortfolio.reviewsGiven
+              .map(
+                (r) => `
+                <div class="review-row">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} • ${r.listingTitle}</strong>
+                    <span class="muted">Seller @${r.sellerUsername} • ${new Date(r.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  <div class="muted" style="color:#cbd5e1;margin-top:4px;">${r.note || "Rated seller meetup."}</div>
+                </div>
+              `
+              )
+              .join("");
+
+      document.getElementById("pf-payments-list").innerHTML =
+        payments.length === 0
+          ? `<p class="muted">No paid pass or extra slot transactions yet.</p>`
+          : payments
+              .map(
+                (p) => `
+                <div class="review-row">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>${p.amount} Pi — ${p.metadata?.kind || "Pass"}</strong>
+                    <span class="muted">${new Date(p.completedAt).toLocaleString()}</span>
+                  </div>
+                </div>
+              `
+              )
+              .join("");
+    }
+
+    async function openPublicPortfolio(username) {
+      const clean = String(username || "").replace(/^@/, "");
+      document.getElementById("pub-pf-title").textContent = `@${clean} — Buyer & Seller Portfolio`;
+      document.getElementById("pub-pf-body").innerHTML = `<p class="muted">Loading portfolio...</p>`;
+      document.getElementById("public-portfolio-modal").classList.add("open");
+
+      const resp = await fetch(`/api/auth/portfolio/${encodeURIComponent(clean)}`);
+      const data = await resp.json();
+      if (!data.ok || !data.portfolio) {
+        document.getElementById("pub-pf-body").innerHTML = `<p class="muted">Portfolio not available.</p>`;
+        return;
+      }
+      const { account, trust, sellerPortfolio, buyerPortfolio } = data.portfolio;
+      document.getElementById("pub-pf-body").innerHTML = `
+        <div class="copy-box">
+          <div><strong>Trust Score:</strong> <span class="trust">${trust.trustScore} / 100</span></div>
+          <div class="muted" style="margin-top:6px;">
+            Plan: ${formatPlanLabel(account.planTier)} • Member for ${account.ageDays} day(s)
+          </div>
+          <div class="muted" style="margin-top:4px;">
+            Seller: ${account.activeCount} active, ${account.soldCount} sold, ${trust.completedDeals} rated deals
+            ${trust.ratingAvg ? `(${trust.ratingAvg} ★)` : ""}
+          </div>
+          <div class="muted" style="margin-top:4px;">
+            Buyer: Rated ${buyerPortfolio.dealsRatedCount} seller meetup(s)
+          </div>
+        </div>
+        <strong style="font-size:13px;">Recent Buyer Reviews for @${account.username}</strong>
+        <div style="margin-top:8px;">
+          ${
+            sellerPortfolio.reviewsReceived.length === 0
+              ? `<p class="muted">No buyer reviews yet.</p>`
+              : sellerPortfolio.reviewsReceived
+                  .slice(0, 5)
+                  .map(
+                    (r) => `
+                    <div class="review-row">
+                      <div><strong>${"★".repeat(r.rating)}</strong> • ${r.listingTitle}</div>
+                      <div class="muted">${r.note || "Smooth meetup"} — @${r.buyerUsername}</div>
+                    </div>
+                  `
+                  )
+                  .join("")
+          }
+        </div>
+      `;
+    }
+
+    function closePublicPortfolio() {
+      document.getElementById("public-portfolio-modal").classList.remove("open");
+    }
+
+    async function loginAsTestUser() {
+      const name = document.getElementById("test-user-select").value;
+      const token = `test_token_${name}`;
+      const resp = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: token, testUsername: name })
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        currentAuth = { accessToken: token, isTest: true };
+        currentUser = data.user;
+        sessionStorage.setItem("smallcart_test_user", name);
+        renderUserState();
+        setStatus(`Test signed in as @${currentUser.username} — 30-Day Free Trial (5 Listings) active!`);
+        loadListings();
+      } else {
+        alert(data.error || "Test login failed");
+      }
+    }
+
+    async function runTestAction(action, quantity = 1) {
+      if (!currentAuth?.isTest) {
+        await loginAsTestUser();
+      }
+      const resp = await fetch("/api/auth/test-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: currentAuth.accessToken, action, quantity })
+      });
+      const data = await resp.json();
+      if (data.ok && data.user) {
+        currentUser = data.user;
+        renderUserState();
+        cancelEdit();
+        loadListings();
+        if (action === "reset_trial") {
+          setStatus("Reset complete! Back to fresh 30-Day Free Trial with 0 / 5 listings.");
+        } else if (action === "expire_trial") {
+          setStatus("Simulated expired trial (0 base slots). Try posting or upgrading!");
+        }
+      } else {
+        alert(data.error || "Test action failed");
+      }
+    }
+
+    async function onIncompletePaymentFound(payment) {
+      if (!currentAuth?.accessToken || !payment?.identifier) return;
+      const txid = payment.transaction?.txid || "";
+      if (txid) {
+        await fetch("/api/payments/complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentId: payment.identifier,
+            txid,
+            accessToken: currentAuth.accessToken
+          })
+        });
+      }
+    }
+
+    async function loginWithPi() {
+      if (!window.Pi) {
+        alert("Open inside Pi Browser or Pi Sandbox to sign in with Pi.");
+        return;
+      }
+      try {
+        const auth = await window.Pi.authenticate(["username", "payments"], onIncompletePaymentFound);
+        currentAuth = auth;
+        const resp = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken: auth.accessToken })
+        });
+        const data = await resp.json();
+        if (data.ok) {
+          currentUser = data.user;
+          renderUserState();
+          setStatus(`Signed in as @${currentUser.username}`);
+          loadListings();
+        } else {
+          alert(data.error || "Login failed");
+        }
+      } catch (err) {
+        alert("Pi authentication cancelled or failed.");
+      }
+    }
+
+    async function startPiPayment(amount, memo, metadata) {
+      if (!currentAuth?.accessToken) {
+        alert("Please sign in first.");
+        return;
+      }
+      if (currentAuth.isTest) {
+        await runTestAction(metadata.kind, metadata.quantity || 1);
+        return { ok: true };
+      }
+      if (!window.Pi) {
+        alert("Open inside Pi Browser or Pi Sandbox to pay with Pi.");
+        return;
+      }
+      return new Promise((resolve, reject) => {
+        window.Pi.createPayment(
+          { amount: Number(amount), memo, metadata },
+          {
+            onReadyForServerApproval: async (paymentId) => {
+              await fetch("/api/payments/approve", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paymentId })
+              });
+            },
+            onReadyForServerCompletion: async (paymentId, txid) => {
+              const resp = await fetch("/api/payments/complete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paymentId, txid, accessToken: currentAuth.accessToken })
+              });
+              const result = await resp.json();
+              if (result.ok && result.user) {
+                currentUser = result.user;
+                renderUserState();
+              }
+              resolve(result);
+            },
+            onCancel: () => reject(new Error("Payment cancelled")),
+            onError: (err) => reject(err)
+          }
+        );
+      });
+    }
+
+    async function buyPlan(kind, amount, memo) {
+      try {
+        setStatus(`Starting ${amount} Pi pass checkout...`);
+        await startPiPayment(amount, memo, { kind });
+        setStatus("Pass activated! Your listing limit has been updated.");
+      } catch (err) {
+        setStatus(err.message || "Payment not completed.");
+      }
+    }
+
+    async function buyExtraSlots() {
+      const qty = Math.max(1, Math.floor(Number(document.getElementById("extra-qty").value || 1)));
+      const amount = Number((qty * 0.05).toFixed(2));
+      try {
+        setStatus(`Starting checkout for ${qty} extra slot(s) (${amount} Pi)...`);
+        await startPiPayment(amount, `SmallCart +${qty} Extra Listing Slot(s)`, {
+          kind: "extra_slots",
+          quantity: qty
+        });
+        setStatus(`Added ${qty} extra listing slot(s)!`);
+      } catch (err) {
+        setStatus(err.message || "Slot payment not completed.");
+      }
+    }
+
+    async function submitListingForm() {
+      if (!currentAuth?.accessToken) {
+        alert("Sign in with Pi (or click Test Sign In above) first.");
+        return;
+      }
+      const title = document.getElementById("title-input").value.trim();
+      const pricePi = document.getElementById("price-input").value;
+      const category = document.getElementById("category-input").value;
+      const city = document.getElementById("city-input").value.trim();
+      const description = document.getElementById("desc-input").value.trim();
+
+      const isEdit = Boolean(editingListingId);
+      const url = isEdit ? `/api/listings/${encodeURIComponent(editingListingId)}` : "/api/listings";
+      const method = isEdit ? "PUT" : "POST";
+
+      const resp = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accessToken: currentAuth.accessToken,
+          title,
+          pricePi,
+          category,
+          city,
+          description,
+          images: selectedImages,
+          thumbnailDataUrl: selectedImages[0] || ""
+        })
+      });
+      const data = await resp.json();
+      if (!data.ok) {
+        alert(data.error || "Could not save listing");
+        return;
+      }
+      if (data.user) {
+        currentUser = data.user;
+        renderUserState();
+      }
+      cancelEdit();
+      setStatus(isEdit ? "Listing updated!" : "Listing published!");
+      loadListings();
+    }
+
+    async function markSold(id) {
+      if (!currentAuth?.accessToken) return;
+      const resp = await fetch(`/api/listings/${encodeURIComponent(id)}/sold`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: currentAuth.accessToken })
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        if (data.user) {
+          currentUser = data.user;
+          renderUserState();
+        }
+        if (editingListingId === id) cancelEdit();
+        setStatus("Marked as sold!");
+        loadListings();
+      }
+    }
+
+    async function removeListing(id, title) {
+      if (!currentAuth?.accessToken) return;
+      if (!confirm(`Remove "${title}" from SmallCart?`)) return;
+
+      const resp = await fetch(`/api/listings/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: currentAuth.accessToken })
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        if (data.user) {
+          currentUser = data.user;
+          renderUserState();
+        }
+        if (editingListingId === id) cancelEdit();
+        setStatus("Listing removed.");
+        loadListings();
+      } else {
+        alert(data.error || "Could not remove listing");
+      }
+    }
+
+    function openChatModal(listing) {
+      activeListingForModal = listing;
+      document.getElementById("modal-seller-name").textContent = `@${listing.sellerUsername}`;
+      document.getElementById("modal-seller-trust").textContent =
+        `Trust Score: ${listing.sellerTrustScore}/100 • ${listing.sellerCompletedDeals} completed deals` +
+        (listing.sellerRatingAvg ? ` • ${listing.sellerRatingAvg} ★` : "");
+      document.getElementById("modal-message-preview").textContent =
+        `Hi @${listing.sellerUsername}, I saw "${listing.title}" (${listing.pricePi} Pi in ${listing.city}) on SmallCart. Is it available for a public meetup?`;
+      document.getElementById("chat-modal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("chat-modal").classList.remove("open");
+      activeListingForModal = null;
+    }
+
+    function copySellerUsername() {
+      if (!activeListingForModal) return;
+      navigator.clipboard?.writeText(activeListingForModal.sellerUsername);
+      alert(`Copied @${activeListingForModal.sellerUsername} — paste it in Pi Chat to message them!`);
+    }
+
+    function copyMeetupTemplate() {
+      const txt = document.getElementById("modal-message-preview").textContent;
+      navigator.clipboard?.writeText(txt);
+      alert("Copied meetup message!");
+    }
+
+    async function submitReview() {
+      if (!currentAuth?.accessToken) {
+        alert("Sign in first to rate a seller.");
+        return;
+      }
+      if (!activeListingForModal) return;
+      const rating = document.getElementById("review-rating").value;
+      const note = document.getElementById("review-note").value;
+      const resp = await fetch("/api/listings/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accessToken: currentAuth.accessToken,
+          listingId: activeListingForModal.id,
+          rating,
+          note
+        })
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        document.getElementById("review-note").value = "";
+        alert("Thanks! Seller Trust Score updated.");
+        loadListings();
+        loadMyPortfolio();
+      } else {
+        alert(data.error || "Could not save rating");
+      }
+    }
+
+    function buildListingCardHtml(item) {
+      const isMine = currentUser && item.sellerUid === currentUser.uid;
+      const safeItemJson = JSON.stringify(item).replace(/'/g, "&#39;");
+      const safeTitleAttr = item.title.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+      const count = Array.isArray(item.images) ? item.images.length : (item.thumbnailDataUrl ? 1 : 0);
+      const countBadge = count > 1 ? `<span class="photo-count-badge">${count} Photos</span>` : "";
+      const thumbHtml = item.thumbnailDataUrl
+        ? `<div class="thumb-wrap"><img class="thumb-img" src="${item.thumbnailDataUrl}" alt="${item.title.replace(/"/g, "&quot;")}" />${countBadge}</div>`
+        : `<div class="thumb-wrap"><div class="thumb-placeholder">No Photo Thumbnail</div></div>`;
+      return `
+        <div class="item-card" onclick='openFullscreenListing(${safeItemJson})'>
+          <div>
+            ${thumbHtml}
+            <div class="row" style="justify-content:space-between;">
+              <span class="price">${item.pricePi} Pi</span>
+              <span class="trust">Trust ${item.sellerTrustScore}/100</span>
+            </div>
+            <div style="font-weight:bold;margin-top:6px;">${item.title}</div>
+            <div class="muted">${item.category} • ${item.city}</div>
+            <p class="muted" style="color:#cbd5e1;margin:6px 0;">${item.description || ""}</p>
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:8px;" onclick="event.stopPropagation()">
+              Seller: <button type="button" class="link-btn" onclick="openPublicPortfolio('${item.sellerUsername}')">@${item.sellerUsername}</button>
+            </div>
+            <div class="row" onclick="event.stopPropagation()">
+              <button onclick='openChatModal(${safeItemJson})'>Pi Chat & Meetup</button>
+              ${isMine ? `
+                <button class="sec" onclick='startEditListing(${safeItemJson})'>Edit</button>
+                <button class="sec" onclick="markSold('${item.id}')">Mark Sold</button>
+                <button class="danger" onclick="removeListing('${item.id}', '${safeTitleAttr}')">Remove</button>
+              ` : ""}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMyListings() {
+      const grid = document.getElementById("my-listings-grid");
+      if (!currentUser) {
+        grid.innerHTML = `<p class="muted">Sign in to view and manage your listings.</p>`;
+        return;
+      }
+      const mine = allActiveListings.filter((item) => item.sellerUid === currentUser.uid);
+      if (mine.length === 0) {
+        grid.innerHTML = `<p class="muted">You have no active listings yet. Use the form above to publish your first item!</p>`;
+        return;
+      }
+      grid.innerHTML = mine.map(buildListingCardHtml).join("");
+    }
+
+    async function loadListings() {
+      const q = encodeURIComponent(document.getElementById("search-input").value.trim());
+      const category = encodeURIComponent(document.getElementById("filter-category").value);
+      const resp = await fetch(`/api/listings?q=${q}&category=${category}`);
+      const data = await resp.json();
+      const grid = document.getElementById("listings-grid");
+      const items = data.listings || [];
+      allActiveListings = items;
+
+      if (items.length === 0) {
+        grid.innerHTML = `<p class="muted">No active listings found. Switch to "Post & My Listings" to publish one!</p>`;
+      } else {
+        grid.innerHTML = items.map(buildListingCardHtml).join("");
+      }
+      renderMyListings();
+    }
+
+    loadListings();
+    if (IS_SANDBOX && sessionStorage.getItem("smallcart_test_user")) {
+      document.getElementById("test-user-select").value = sessionStorage.getItem("smallcart_test_user");
+      loginAsTestUser();
+    }
+  </script>
+</body>
+</html>
