@@ -16,7 +16,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SLOT_PRICE_PI = 0.05;
 
 const connectionString =
-  process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED || "";
+  process.env.SMALLCART_DB_DATABASE_URL ||
+  process.env.SMALLCART_DB_POSTGRES_URL ||
+  process.env.SMALLCART_DB_DATABASE_URL_UNPOOLED ||
+  process.env.DATABASE_URL ||
+  process.env.DATABASE_URL_UNPOOLED ||
+  "";
 
 const pool = connectionString
   ? new Pool({
