@@ -1809,6 +1809,67 @@
         }
       }
     }
+    // Save & show last 3 entries for input boxes using localStorage + <datalist>
+    const RECENT_PREFIX = "smallcart_recent_v1_";
+    const TRACKED_INPUT_IDS = [
+      "username-search-input",
+      "search-input",
+      "title-input",
+      "price-input",
+      "city-input",
+      "desc-input",
+      "review-note"
+    ];
+
+    function getRecentValues(id) {
+      try {
+        const list = JSON.parse(localStorage.getItem(RECENT_PREFIX + id) || "[]");
+        return Array.isArray(list) ? list : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveRecentValue(id, rawValue) {
+      const val = String(rawValue ?? "").trim();
+      if (!val) return;
+      const next = [val, ...getRecentValues(id).filter((v) => v !== val)].slice(0, 3);
+      try {
+        localStorage.setItem(RECENT_PREFIX + id, JSON.stringify(next));
+      } catch (_) {}
+      renderRecentDatalist(id);
+    }
+
+    function renderRecentDatalist(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const listId = `recent-list-${id}`;
+      let dl = document.getElementById(listId);
+      if (!dl) {
+        dl = document.createElement("datalist");
+        dl.id = listId;
+        document.body.appendChild(dl);
+      }
+      el.setAttribute("list", listId);
+      dl.innerHTML = getRecentValues(id)
+        .map((v) => `<option value="${escapeHtml(v)}"></option>`)
+        .join("");
+    }
+
+    function initRecentInputs() {
+      TRACKED_INPUT_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        renderRecentDatalist(id);
+        el.addEventListener("change", () => saveRecentValue(id, el.value));
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") saveRecentValue(id, el.value);
+        });
+      });
+    }
+
+    initRecentInputs();
+
 
     loadSessionCache();
     applyUserBadgeUI();
