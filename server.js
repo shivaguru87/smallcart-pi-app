@@ -205,6 +205,16 @@ async function saveDbToPg(db) {
         ]
       );
     }
+	    const listingIds = (db.listings || []).map((item) => item.id).filter(Boolean);
+    if (listingIds.length > 0) {
+      await client.query(
+        "DELETE FROM listings WHERE id <> ALL($1::text[])",
+        [listingIds]
+      );
+    } else {
+      await client.query("DELETE FROM listings");
+    }
+
 
     for (const rev of db.reviews || []) {
       await client.query(

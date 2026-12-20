@@ -910,28 +910,46 @@
       setStatus(isEdit ? "Listing updated." : "Listing published to SmallCart.");
     }
 
-    async function markSold(id) {
+        async function markSold(id) {
+      if (!currentAuth?.accessToken) {
+        setStatus("Please sign in with Pi first.");
+        return;
+      }
       const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(id)}/sold`), {
         method: "POST",
-        cache: "no-store"
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: currentAuth.accessToken })
       });
-      if (resp.ok) {
-        await loadListings();
-        closeFullscreenModal();
-        setStatus("Listing marked as sold.");
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setStatus(data.error || "Could not mark listing as sold.");
+        return;
       }
+      await loadListings();
+      closeFullscreenModal();
+      setStatus("Listing marked as sold.");
     }
 
     async function deleteListing(id) {
+      if (!currentAuth?.accessToken) {
+        setStatus("Please sign in with Pi first.");
+        return;
+      }
       const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(id)}`), {
         method: "DELETE",
-        cache: "no-store"
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: currentAuth.accessToken })
       });
-      if (resp.ok) {
-        await loadListings();
-        closeFullscreenModal();
-        setStatus("Listing removed.");
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setStatus(data.error || "Could not remove listing.");
+        return;
       }
+      await loadListings();
+      closeFullscreenModal();
+      setStatus("Listing removed.");
     }
 
     /* Fullscreen Listing Detail + Slideshow + Zoom + Download */
