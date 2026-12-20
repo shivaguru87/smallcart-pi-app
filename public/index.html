@@ -426,7 +426,7 @@
               <div class="muted" id="pf-plan-expiry" style="margin-top:4px;">—</div>
             </div>
             <div class="stat-box">
-              <div class="muted">Listing Slots Used</div>
+              <div class="muted">Credits Used (No Refund)</div>
               <div class="stat-val" id="pf-slots-used">0 / 5</div>
               <div class="muted" id="pf-slots-detail" style="margin-top:4px;">—</div>
             </div>
@@ -1698,7 +1698,10 @@
       document.getElementById("pf-slots-used").textContent = u.isFounder
         ? `${data.activeCount ?? 0} / ∞`
         : `${u.listingsUsed ?? data.activeCount ?? 0} / ${data.maxSlots ?? 5}`;
-      document.getElementById("pf-slots-detail").textContent = u.isFounder
+           document.getElementById("pf-slots-detail").textContent = u.isFounder
+        ? "Unlimited Founder access"
+        : `Active: ${data.activeCount ?? 0} • Extra: ${u.extraSlots ?? 0} • Left: ${u.remainingSlots ?? 0}`;
+
         ? "Unlimited Founder access"
         : `Extra slots: ${u.extraSlots ?? 0} • Remaining: ${u.remainingSlots ?? 0}`;
       document.getElementById("pf-trust-score").textContent = `${u.trustScore ?? 20} / 100`;
