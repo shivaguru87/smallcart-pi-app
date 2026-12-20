@@ -86,7 +86,7 @@ async function initDb() {
         seller_uid TEXT NOT NULL REFERENCES users(uid) ON DELETE CASCADE,
         seller_username TEXT NOT NULL,
         title TEXT NOT NULL,
-        price_pi NUMERIC(12, 4) NOT NULL,
+        price_pi NUMERIC(18, 7) NOT NULL DEFAULT 0,
         category TEXT NOT NULL,
         city TEXT NOT NULL,
         description TEXT NOT NULL,
@@ -103,6 +103,8 @@ async function initDb() {
       ALTER TABLE listings ADD COLUMN IF NOT EXISTS edit_count INT NOT NULL DEFAULT 0;
       ALTER TABLE listings ADD COLUMN IF NOT EXISTS last_edited_at BIGINT NOT NULL DEFAULT 0;
       ALTER TABLE listings ADD COLUMN IF NOT EXISTS price_dropped BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE listings ALTER COLUMN price_pi TYPE NUMERIC(18, 7);
+      ALTER TABLE payments ALTER COLUMN amount_pi TYPE NUMERIC(18, 7);
 
       CREATE TABLE IF NOT EXISTS reviews (
         id TEXT PRIMARY KEY,
@@ -117,7 +119,7 @@ async function initDb() {
         payment_id TEXT PRIMARY KEY,
         uid TEXT NOT NULL,
         purpose TEXT NOT NULL,
-        amount_pi NUMERIC(12, 4) NOT NULL,
+        amount_pi NUMERIC(18, 7) NOT NULL DEFAULT 0,
         slots_added INT NOT NULL DEFAULT 0,
         status TEXT NOT NULL,
         created_at BIGINT NOT NULL

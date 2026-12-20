@@ -355,7 +355,7 @@
         </div>
         <div class="row" style="margin-top:10px;">
           <input id="title-input" placeholder="Item name (e.g. Used Bicycle)" style="flex:1;min-width:170px;" />
-          <input id="price-input" type="number" step="0.01" min="0" placeholder="Price in Pi" style="width:110px;" />
+          <input id="price-input" type="number" step="0.0000001" min="0" placeholder="Price in π" style="width:135px;" />
           <select id="category-input">
             <option value="General">General</option>
             <option value="Electronics">Electronics</option>
@@ -666,8 +666,15 @@
         : `<span class="badge-community">Community</span>`;
     }
 
-    function getListingViews(item) {
+        function getListingViews(item) {
       return Number(item?.views ?? item?.view_count ?? item?.viewsCount ?? 0) || 0;
+    }
+
+    function formatPi(value) {
+      const num = Number(value ?? 0);
+      if (!Number.isFinite(num)) return "0 π";
+      const fixed7 = num.toFixed(7).replace(/\.?0+$/, "");
+      return `${fixed7 || "0"} π`;
     }
 
     function applyUserBadgeUI() {
@@ -1078,7 +1085,7 @@
           <div>
             ${mediaHtml}
             <div class="row" style="justify-content:space-between;">
-              <span class="price">${price} Pi</span>
+              <span class="price">${escapeHtml(formatPi(price))}</span>
               <div class="row">
                 <span class="views-pill">👁 ${views}</span>
                 ${priceDropHtml}
@@ -1360,7 +1367,7 @@
 
       document.getElementById("fs-top-title").textContent = item.title || "Listing Details";
       document.getElementById("fs-top-meta").textContent = `${item.category || "General"} • ${item.city || ""}`;
-      document.getElementById("fs-price").textContent = `${Number(item.price_pi ?? item.pricePi ?? 0)} Pi`;
+     document.getElementById("fs-price").textContent = formatPi(item.price_pi ?? item.pricePi ?? 0);
       document.getElementById("fs-views-badge").textContent = `👁 ${views} viewers`;
       document.getElementById("fs-drop-badge").style.display = item.priceDropped ? "inline-block" : "none";
       document.getElementById("fs-edited-badge").style.display = Number(item.editCount || 0) > 0 ? "inline-block" : "none";
@@ -1553,7 +1560,7 @@
       document.getElementById("modal-seller-name").textContent = `@${seller}`;
       document.getElementById("modal-seller-trust").textContent = `Trust Score: ${trust}/100`;
       document.getElementById("modal-message-preview").textContent =
-        `Hi @${seller}, I saw "${item.title}" (${item.price_pi ?? item.pricePi} Pi) on SmallCart. Are you available for a public meetup in ${item.city || "your area"}?`;
+        `Hi @${seller}, I saw "${item.title}" (${formatPi(item.price_pi ?? item.pricePi)}) on SmallCart. Are you available for a public meetup in ${item.city || "your area"}?`;
       document.getElementById("chat-modal").classList.add("open");
     }
 
@@ -1751,7 +1758,7 @@
       document.getElementById("pf-payments-list").innerHTML = payments.length
         ? payments.map((p) => `
             <div class="review-row">
-              <strong>${escapeHtml(p.purpose || "Payment")}</strong> • ${Number(p.amount_pi ?? p.amountPi ?? 0)} Pi • ${escapeHtml(p.status || "")}
+              <strong>${escapeHtml(p.purpose || "Payment")}</strong> • ${escapeHtml(formatPi(p.amount_pi ?? p.amountPi ?? 0))} • ${escapeHtml(p.status || "")}
             </div>
           `).join("")
         : `<p class="muted">No payments recorded yet.</p>`;
