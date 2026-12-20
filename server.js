@@ -749,8 +749,21 @@ app.get("/api/listings/portfolio/:uid", async (req, res) => {
     const soldListings = db.listings.filter(
       (l) => l.sellerUid === targetUid && String(l.status || "").toLowerCase() === "sold"
     );
-    const sellerReviews = db.reviews.filter((r) => r.sellerUid === targetUid);
-    const buyerReviews = db.reviews.filter((r) => r.reviewerUid === targetUid);
+        const sellerReviews = db.reviews
+      .filter((r) => r.sellerUid === targetUid)
+      .map((r) => ({
+        ...r,
+        reviewer_username: db.users[r.reviewerUid]?.username || r.reviewerUid || "Pioneer",
+        seller_username: db.users[r.sellerUid]?.username || r.sellerUid || "Seller"
+      }));
+    const buyerReviews = db.reviews
+      .filter((r) => r.reviewerUid === targetUid)
+      .map((r) => ({
+        ...r,
+        reviewer_username: db.users[r.reviewerUid]?.username || r.reviewerUid || "Pioneer",
+        seller_username: db.users[r.sellerUid]?.username || r.sellerUid || "Seller"
+      }));
+
     const payments = db.payments.filter((p) => p.uid === targetUid);
 
     return res.json({
