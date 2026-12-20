@@ -16,6 +16,14 @@
     .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
     .wrap { max-width: 1020px; margin: 14px auto; padding: 0 14px; }
 
+    /* Demo Banner */
+    .demo-banner {
+      background: #422006; border: 1px solid #f59e0b; border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 14px;
+      display: none; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .demo-banner.show { display: flex; }
+
     /* Main Navigation Tabs */
     .nav-tabs {
       display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
@@ -58,6 +66,7 @@
       background: #0f172a; color: #f8fafc; border: 1px solid #475569;
       border-radius: 8px; padding: 8px 10px; font-size: 12px;
     }
+    select:disabled, input:disabled { opacity: 0.65; cursor: not-allowed; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
     .stat-box {
@@ -75,6 +84,14 @@
       background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px;
       display: flex; flex-direction: column; gap: 8px;
     }
+    .badge-founder {
+      display: inline-block; background: #451a03; color: #fde047; border: 1px solid #f59e0b;
+      border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: bold;
+    }
+    .badge-community {
+      display: inline-block; background: #1e293b; color: #93c5fd; border: 1px solid #3b82f6;
+      border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: bold;
+    }
     .badge-reg {
       display: inline-block; background: #052e16; color: #4ade80; border: 1px solid #22c55e;
       border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: bold;
@@ -82,6 +99,14 @@
     .badge-unreg {
       display: inline-block; background: #27272a; color: #cbd5e1; border: 1px solid #64748b;
       border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: bold;
+    }
+    .badge-drop {
+      display: inline-block; background: #052e16; color: #4ade80; border: 1px solid #22c55e;
+      border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: bold;
+    }
+    .badge-edited {
+      display: inline-block; background: #1e293b; color: #cbd5e1; border: 1px solid #64748b;
+      border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: bold;
     }
     .sold-ribbon {
       position: absolute; top: 12px; left: -30px; z-index: 4;
@@ -120,6 +145,10 @@
     .preview-thumb {
       width: 84px; height: 60px; object-fit: cover; border-radius: 6px;
       border: 1px solid #334155; display: block;
+    }
+    .lock-label {
+      font-size: 10px; color: #fde047; font-weight: bold; text-align: center;
+      padding: 2px 4px; background: #451a03; border-radius: 4px;
     }
     .preview-actions { display: flex; gap: 4px; }
     .preview-actions button, .preview-actions label {
@@ -238,6 +267,15 @@
   </header>
 
   <div class="wrap">
+    <!-- DEMO MODE BANNER (Controlled by Vercel DEMO_MODE=true) -->
+    <div id="demo-banner" class="demo-banner">
+      <div>
+        <strong style="color:#fde047;">🧪 Demo Mode Active</strong>
+        <div class="muted" style="color:#fef3c7;">Testing mode is enabled. You can temporarily reset your free trial listings below.</div>
+      </div>
+      <button type="button" class="ok" onclick="resetFreeTrialDemo()">Reset Free Listing (Test)</button>
+    </div>
+
     <div id="localhost-test-bar" class="test-card" style="display:none;">
       <div class="row" style="justify-content:space-between;">
         <div>
@@ -267,7 +305,6 @@
 
     <!-- TAB 1: MARKETPLACE & SEARCH -->
     <section id="tab-search" class="tab-panel active">
-      <!-- Username / Pioneer Profile Search -->
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:8px;">
           <div>
@@ -313,6 +350,9 @@
           <strong id="form-heading">Post a New Listing</strong>
           <button id="cancel-edit-btn" type="button" class="sec" style="display:none;" onclick="cancelEdit()">Cancel Edit</button>
         </div>
+        <div id="edit-policy-note" class="muted" style="display:none;color:#fde047;margin-top:6px;">
+          Editing rule: Primary photo (#1) & category are locked to prevent product swaps. Saving edits requires watching a short Pi rewarded ad (free for Founder).
+        </div>
         <div class="row" style="margin-top:10px;">
           <input id="title-input" placeholder="Item name (e.g. Used Bicycle)" style="flex:1;min-width:170px;" />
           <input id="price-input" type="number" step="0.01" min="0" placeholder="Price in Pi" style="width:110px;" />
@@ -326,9 +366,9 @@
           <input id="city-input" placeholder="City / Meetup Area" style="width:150px;" />
         </div>
         <div class="row" style="margin-top:8px;">
-          <label class="muted">Product Photos (up to 5 — add, replace, or remove):</label>
+          <label class="muted">Product Photos (up to 5 — photo #1 locks after publish):</label>
           <input id="thumb-input" type="file" accept="image/*" multiple onchange="handleAddPhotos(event)" />
-          <button type="button" class="sec" onclick="clearThumbnail()">Clear All Photos</button>
+          <button type="button" class="sec" onclick="clearThumbnail()">Clear Unlocked Photos</button>
         </div>
         <div id="thumb-preview-strip" class="preview-strip" style="margin-top:8px;"></div>
         <div class="row" style="margin-top:8px;">
@@ -362,14 +402,16 @@
       </div>
 
       <div id="portfolio-content" style="display:none;">
-        <!-- Account & Subscription Card -->
         <div class="card">
           <div class="row" style="justify-content:space-between;margin-bottom:12px;">
             <div>
-              <strong style="font-size:16px;color:#fbbf24;" id="pf-username">@Pioneer</strong>
+              <div class="row">
+                <strong style="font-size:16px;color:#fbbf24;" id="pf-username">@Pioneer</strong>
+                <span id="pf-role-badge" class="badge-community">Community</span>
+              </div>
               <div class="muted" id="pf-account-age">Member since —</div>
             </div>
-            <div class="row">
+            <div id="pf-plan-buttons" class="row">
               <button onclick="buyPlan('plan_1pi', 1, 'SmallCart 1 Pi/mo Pass (20 Listings)')">1 Pi / mo (20 Slots)</button>
               <button onclick="buyPlan('plan_2pi', 2, 'SmallCart 2 Pi/mo Pass (50 Listings)')">2 Pi / mo (50 Slots)</button>
               <input id="extra-qty" type="number" min="1" max="100" value="1" style="width:66px;" title="Number of extra slots" />
@@ -401,14 +443,12 @@
           </div>
         </div>
 
-        <!-- Trust Score Breakdown -->
         <div class="card">
           <strong>Trust Score Breakdown (100 Points Max)</strong>
           <div class="muted" style="margin-top:4px;">How your SmallCart Trust Score is calculated for buyers and sellers:</div>
           <div id="pf-trust-breakdown" style="margin-top:10px;"></div>
         </div>
 
-        <!-- Seller Portfolio -->
         <div class="card">
           <div class="row" style="justify-content:space-between;margin-bottom:8px;">
             <strong>Seller Portfolio — Reviews Received & Sold History</strong>
@@ -421,7 +461,6 @@
           </div>
         </div>
 
-        <!-- Buyer Portfolio -->
         <div class="card">
           <div class="row" style="justify-content:space-between;margin-bottom:8px;">
             <strong>Buyer Portfolio — Meetup Ratings You Gave</strong>
@@ -430,7 +469,6 @@
           <div id="pf-buyer-reviews"></div>
         </div>
 
-        <!-- Subscription & Slot Payment History -->
         <div class="card">
           <strong>Subscription & Slot Payment History</strong>
           <div id="pf-payments-list" style="margin-top:8px;"></div>
@@ -481,6 +519,8 @@
             <span id="fs-price" class="price" style="font-size:22px;">0 Pi</span>
             <div class="row">
               <span id="fs-views-badge" class="views-pill">👁 0 viewers</span>
+              <span id="fs-drop-badge" class="badge-drop" style="display:none;">Price Drop</span>
+              <span id="fs-edited-badge" class="badge-edited" style="display:none;">Edited</span>
               <span id="fs-status-badge" class="sold-pill" style="display:none;">SOLD</span>
               <span id="fs-trust-badge" class="trust">Trust 0/100</span>
             </div>
@@ -492,9 +532,10 @@
           <div id="fs-description" class="detail-desc" style="margin-top:6px;"></div>
 
           <div class="copy-box" style="margin-top:12px;">
-            <div>
+            <div class="row">
               <strong>Seller:</strong>
               <button type="button" id="fs-seller-btn" class="link-btn">@Seller</button>
+              <span id="fs-seller-role-badge" class="badge-community">Community</span>
             </div>
             <div id="fs-seller-stats" class="muted" style="margin-top:4px;"></div>
             <div id="fs-posted-date" class="muted" style="margin-top:4px;"></div>
@@ -572,11 +613,13 @@
     const SMALLCART_AUTH_KEY = "smallcart_auth_cache_v1";
     const SMALLCART_USER_KEY = "smallcart_user_cache_v1";
 
+    let appConfig = { demoMode: false };
     let currentAuth = null;
     let currentUser = null;
     let activeListingForModal = null;
     let selectedImages = [];
     let editingListingId = null;
+    let editingHasLockedPrimary = false;
     let allListingsCache = [];
     let myPortfolioCache = null;
     const viewedListingsSession = new Set();
@@ -617,6 +660,12 @@
         .replace(/"/g, "&quot;");
     }
 
+    function renderRoleBadge(isFounder) {
+      return isFounder
+        ? `<span class="badge-founder">Founder</span>`
+        : `<span class="badge-community">Community</span>`;
+    }
+
     function getListingViews(item) {
       return Number(item?.views ?? item?.view_count ?? item?.viewsCount ?? 0) || 0;
     }
@@ -625,7 +674,8 @@
       const badge = document.getElementById("user-badge");
       if (!badge) return;
       if (currentUser && currentUser.username) {
-        badge.textContent = `@${currentUser.username} (Trust ${currentUser.trustScore ?? 20}/100)`;
+        const roleTag = renderRoleBadge(Boolean(currentUser.isFounder));
+        badge.innerHTML = `@${escapeHtml(currentUser.username)} ${roleTag} <span class="muted">(Trust ${currentUser.trustScore ?? 20}/100)</span>`;
         badge.style.color = "#4ade80";
       } else {
         badge.textContent = "Not signed in";
@@ -640,6 +690,40 @@
 
     function setStatus(msg) {
       document.getElementById("status-msg").textContent = msg;
+    }
+
+    async function loadAppConfig() {
+      try {
+        const resp = await fetch(apiUrl("/api/config"), { cache: "no-store" });
+        const data = await resp.json().catch(() => ({}));
+        appConfig = { demoMode: Boolean(data.demoMode) };
+        document.getElementById("demo-banner").classList.toggle("show", appConfig.demoMode);
+      } catch (_) {}
+    }
+
+    async function resetFreeTrialDemo() {
+      if (!currentUser?.uid) {
+        setStatus("Sign in with Pi first to reset your test free listings.");
+        return;
+      }
+      const resp = await fetch(apiUrl("/api/auth/reset-free-trial"), {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: currentUser.uid })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        setStatus(data.error || "Reset failed.");
+        return;
+      }
+      if (data.user) {
+        currentUser = data.user;
+        saveSessionCache(currentAuth, currentUser);
+      }
+      applyUserBadgeUI();
+      await refreshSmallCart(true);
+      setStatus("Demo reset complete: 30-day free trial (5 listings) restored.");
     }
 
     function switchTab(tabName) {
@@ -660,7 +744,6 @@
       renderMarketplaceGrid();
     }
 
-    // Username Search (Registered + Unregistered Pioneer Usernames)
     async function searchUsers() {
       const q = (document.getElementById("username-search-input").value || "").trim().replace(/^@/, "");
       const container = document.getElementById("user-search-results");
@@ -682,8 +765,11 @@
           return `
             <div class="profile-result-card">
               <div class="row" style="justify-content:space-between;">
-                <strong>@${safeName}</strong>
-                <span class="badge-reg">Registered Account</span>
+                <div class="row">
+                  <strong>@${safeName}</strong>
+                  ${renderRoleBadge(Boolean(u.isFounder))}
+                </div>
+                <span class="badge-reg">Registered</span>
               </div>
               <div class="muted">
                 Trust <strong>${u.trustScore ?? 20}/100</strong>
@@ -733,23 +819,34 @@
         return;
       }
       strip.innerHTML = selectedImages
-        .map((src, idx) => `
-          <div class="preview-tile">
-            <img class="preview-thumb" src="${src}" alt="Photo ${idx + 1}" />
-            <div class="preview-actions">
-              <label>
-                Replace
-                <input type="file" accept="image/*" style="display:none;" onchange="replaceEditPhoto(${idx}, event)" />
-              </label>
-              <button type="button" class="rm" onclick="removeEditPhoto(${idx})">Remove</button>
+        .map((src, idx) => {
+          const isLocked = editingListingId && editingHasLockedPrimary && idx === 0;
+          return `
+            <div class="preview-tile">
+              <img class="preview-thumb" src="${src}" alt="Photo ${idx + 1}" />
+              ${isLocked
+                ? `<div class="lock-label">🔒 Locked #1</div>`
+                : `<div class="preview-actions">
+                     <label>
+                       Replace
+                       <input type="file" accept="image/*" style="display:none;" onchange="replaceEditPhoto(${idx}, event)" />
+                     </label>
+                     <button type="button" class="rm" onclick="removeEditPhoto(${idx})">Remove</button>
+                   </div>`
+              }
             </div>
-          </div>
-        `)
+          `;
+        })
         .join("");
     }
 
     function clearThumbnail() {
-      selectedImages = [];
+      if (editingListingId && editingHasLockedPrimary && selectedImages.length > 0) {
+        selectedImages = [selectedImages[0]];
+        setStatus("Cleared extra photos. Primary photo #1 remains locked.");
+      } else {
+        selectedImages = [];
+      }
       const input = document.getElementById("thumb-input");
       if (input) input.value = "";
       renderFormPreviews();
@@ -796,6 +893,11 @@
     }
 
     async function replaceEditPhoto(index, event) {
+      if (editingListingId && editingHasLockedPrimary && index === 0) {
+        setStatus("Primary photo #1 is locked and cannot be replaced.");
+        event.target.value = "";
+        return;
+      }
       const file = event.target.files?.[0];
       if (!file) return;
       setStatus("Replacing photo...");
@@ -809,9 +911,25 @@
     }
 
     function removeEditPhoto(index) {
+      if (editingListingId && editingHasLockedPrimary && index === 0) {
+        setStatus("Primary photo #1 is locked and cannot be removed.");
+        return;
+      }
       selectedImages.splice(index, 1);
       renderFormPreviews();
       setStatus(`Removed photo. ${selectedImages.length} remaining.`);
+    }
+
+    async function showRewardedAdForEdit() {
+      if (currentUser?.isFounder) return true;
+      if (!window.Pi?.Ads?.showAd) {
+        if (IS_SANDBOX || appConfig.demoMode) return true;
+        throw new Error("Pi Ads SDK not available. Open inside Pi Browser to edit listings.");
+      }
+      setStatus("Loading Pi rewarded ad to unlock edit...");
+      const res = await window.Pi.Ads.showAd("rewarded");
+      if (res?.result === "AD_REWARDED") return true;
+      throw new Error("Please finish watching the rewarded ad to save your edits.");
     }
 
     async function loginWithPi() {
@@ -923,6 +1041,9 @@
       const trust = item.sellerTrustScore ?? item.seller_trust_score ?? 20;
       const price = Number(item.price_pi ?? item.pricePi ?? 0);
       const views = getListingViews(item);
+      const isFounderSeller = Boolean(item.sellerIsFounder || item.isFounder);
+      const priceDropHtml = item.priceDropped ? `<span class="badge-drop">Price Drop</span>` : "";
+      const editedHtml = Number(item.editCount || 0) > 0 ? `<span class="badge-edited">Edited</span>` : "";
 
       const mediaHtml = imgs.length
         ? `<div class="thumb-wrap">
@@ -935,7 +1056,7 @@
       const soldPillHtml = isSold ? `<span class="sold-pill">SOLD</span>` : "";
 
       let ownerBtns = "";
-      if (options.showOwnerActions) {
+      if (options.showOwnerActions && !isSold) {
         ownerBtns = `
           <div class="row" style="margin-top:6px;" onclick="event.stopPropagation()">
             <button type="button" class="sec" onclick="startEditListing('${safeId}')">Edit</button>
@@ -960,14 +1081,17 @@
               <span class="price">${price} Pi</span>
               <div class="row">
                 <span class="views-pill">👁 ${views}</span>
+                ${priceDropHtml}
+                ${editedHtml}
                 ${soldPillHtml}
                 <span class="trust">Trust ${trust}/100</span>
               </div>
             </div>
             <div style="font-weight:bold;margin-top:4px;">${safeTitle}</div>
             <div class="muted">${safeCategory}${safeCity ? ` • ${safeCity}` : ""}</div>
-            <div class="muted" style="margin-top:4px;">
+            <div class="muted row" style="margin-top:4px;">
               Seller: <button type="button" class="link-btn" onclick="event.stopPropagation(); openPublicPortfolio('${safeSellerUid}', '${safeSellerName}')">@${safeSellerName}</button>
+              ${renderRoleBadge(isFounderSeller)}
             </div>
             ${safeDesc ? `<div class="muted" style="margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${safeDesc}</div>` : ""}
           </div>
@@ -1025,7 +1149,9 @@
         return sellerUid === currentUser.uid && String(item.status || "").toLowerCase() === "sold";
       }).length;
 
-      inline.textContent = `Active: ${mineActive.length} • Sold: ${mineSoldCount}`;
+      inline.textContent = currentUser.isFounder
+        ? `Founder Unlimited • Active: ${mineActive.length} • Sold: ${mineSoldCount}`
+        : `Active: ${mineActive.length} • Sold: ${mineSoldCount} • Used Slots: ${currentUser.listingsUsed ?? mineActive.length} (no refund on delete)`;
 
       if (!mineActive.length) {
         grid.innerHTML = `<p class="muted">No active listings. Post a new item above or check your Sold History in Portfolio.</p>`;
@@ -1037,27 +1163,40 @@
     function startEditListing(listingId) {
       const item = allListingsCache.find((l) => l.id === listingId);
       if (!item) return;
+      if (String(item.status || "").toLowerCase() === "sold") {
+        setStatus("Sold listings are read-only and cannot be edited.");
+        return;
+      }
       closeFullscreenModal();
       switchTab("listings");
       editingListingId = item.id;
+      const imgs = getListingImages(item);
+      editingHasLockedPrimary = imgs.length > 0;
       document.getElementById("form-heading").textContent = `Editing: ${item.title}`;
       document.getElementById("cancel-edit-btn").style.display = "inline-block";
-      document.getElementById("submit-listing-btn").textContent = "Save Changes";
+      document.getElementById("edit-policy-note").style.display = "block";
+      document.getElementById("submit-listing-btn").textContent = currentUser?.isFounder
+        ? "Save Changes (Founder)"
+        : "Watch Ad & Save Changes";
       document.getElementById("title-input").value = item.title || "";
       document.getElementById("price-input").value = item.price_pi ?? item.pricePi ?? "";
       document.getElementById("category-input").value = item.category || "General";
+      document.getElementById("category-input").disabled = true;
       document.getElementById("city-input").value = item.city || "";
       document.getElementById("desc-input").value = item.description || "";
-      selectedImages = [...getListingImages(item)];
+      selectedImages = [...imgs];
       renderFormPreviews();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function cancelEdit() {
       editingListingId = null;
+      editingHasLockedPrimary = false;
       document.getElementById("form-heading").textContent = "Post a New Listing";
       document.getElementById("cancel-edit-btn").style.display = "none";
+      document.getElementById("edit-policy-note").style.display = "none";
       document.getElementById("submit-listing-btn").textContent = "Publish Listing";
+      document.getElementById("category-input").disabled = false;
       document.getElementById("title-input").value = "";
       document.getElementById("price-input").value = "";
       document.getElementById("city-input").value = "";
@@ -1081,6 +1220,16 @@
         return;
       }
 
+      let adWatched = Boolean(currentUser.isFounder);
+      if (editingListingId && !currentUser.isFounder) {
+        try {
+          adWatched = await showRewardedAdForEdit();
+        } catch (err) {
+          setStatus(err?.message || "Rewarded ad required to save edits.");
+          return;
+        }
+      }
+
       const payload = {
         accessToken: currentAuth.accessToken,
         uid: currentUser.uid,
@@ -1090,7 +1239,8 @@
         category,
         city,
         description,
-        images: selectedImages
+        images: selectedImages,
+        adWatched
       };
 
       const url = editingListingId ? `/api/listings/${encodeURIComponent(editingListingId)}` : "/api/listings";
@@ -1124,14 +1274,6 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ accessToken: currentAuth.accessToken, uid: currentUser?.uid })
       });
-      if (resp.status === 404) {
-        resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(listingId)}`), {
-          method: "PATCH",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accessToken: currentAuth.accessToken, uid: currentUser?.uid, status: "sold" })
-        });
-      }
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || data.ok === false) {
         setStatus(data.error || `Could not mark as sold (${resp.status})`);
@@ -1139,7 +1281,7 @@
       }
       closeFullscreenModal();
       await refreshSmallCart(true);
-      setStatus("Marked as SOLD — removed from active marketplace & My Listings, added to Sold History.");
+      setStatus("Marked as SOLD — added to Sold History (read-only).");
     }
 
     async function deleteListing(listingId) {
@@ -1147,7 +1289,7 @@
         setStatus("Sign in first.");
         return;
       }
-      if (!confirm("Permanently remove this listing card from SmallCart? Your lifetime counts, ratings, and views stay preserved.")) return;
+      if (!confirm("Permanently remove this listing card? Note: used listing slots are NOT refunded, while your lifetime sold count, ratings, and views stay preserved.")) return;
       const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(listingId)}`), {
         method: "DELETE",
         cache: "no-store",
@@ -1161,7 +1303,7 @@
       }
       closeFullscreenModal();
       await refreshSmallCart(true);
-      setStatus("Listing card permanently deleted. Lifetime portfolio stats preserved.");
+      setStatus("Listing card removed. Lifetime stats preserved.");
     }
 
     async function recordListingView(listingId) {
@@ -1175,7 +1317,7 @@
           body: JSON.stringify({ viewerUid: currentUser?.uid || null })
         });
         const data = await resp.json().catch(() => ({}));
-        if (resp.ok && typeof data.views === "number") {
+        if (resp.ok && typeof data.views === "number" && !data.ignoredSelfView) {
           const target = allListingsCache.find((l) => l.id === listingId);
           if (target) target.views = data.views;
           if (fsListing && fsListing.id === listingId) {
@@ -1188,7 +1330,6 @@
       } catch (_) {}
     }
 
-    // Fullscreen Slideshow + Pinch/Pan/Zoom
     function openFullscreenListing(listingId) {
       const item = allListingsCache.find((l) => l.id === listingId)
         || (myPortfolioCache?.soldListings || []).find((l) => l.id === listingId);
@@ -1205,11 +1346,14 @@
       const sellerName = item.seller_username || item.sellerUsername || "Seller";
       const trust = item.sellerTrustScore ?? item.seller_trust_score ?? 20;
       const views = getListingViews(item);
+      const isFounderSeller = Boolean(item.sellerIsFounder || item.isFounder);
 
       document.getElementById("fs-top-title").textContent = item.title || "Listing Details";
       document.getElementById("fs-top-meta").textContent = `${item.category || "General"} • ${item.city || ""}`;
       document.getElementById("fs-price").textContent = `${Number(item.price_pi ?? item.pricePi ?? 0)} Pi`;
       document.getElementById("fs-views-badge").textContent = `👁 ${views} viewers`;
+      document.getElementById("fs-drop-badge").style.display = item.priceDropped ? "inline-block" : "none";
+      document.getElementById("fs-edited-badge").style.display = Number(item.editCount || 0) > 0 ? "inline-block" : "none";
       document.getElementById("fs-status-badge").style.display = isSold ? "inline-block" : "none";
       document.getElementById("fs-trust-badge").textContent = `Trust ${trust}/100`;
       document.getElementById("fs-title").textContent = item.title || "";
@@ -1219,6 +1363,9 @@
       const sellerBtn = document.getElementById("fs-seller-btn");
       sellerBtn.textContent = `@${sellerName}`;
       sellerBtn.onclick = () => openPublicPortfolio(sellerUid, sellerName);
+      const roleEl = document.getElementById("fs-seller-role-badge");
+      roleEl.className = isFounderSeller ? "badge-founder" : "badge-community";
+      roleEl.textContent = isFounderSeller ? "Founder" : "Community";
       document.getElementById("fs-seller-stats").textContent = `Seller Trust Score: ${trust}/100`;
       document.getElementById("fs-posted-date").textContent = item.created_at
         ? `Posted: ${new Date(Number(item.created_at)).toLocaleString()}`
@@ -1227,6 +1374,8 @@
       document.getElementById("fs-chat-btn").onclick = () => openChatModal(item);
       const ownerBox = document.getElementById("fs-owner-actions");
       ownerBox.style.display = isOwner ? "flex" : "none";
+      document.getElementById("fs-edit-btn").style.display = isSold ? "none" : "inline-block";
+      document.getElementById("fs-sold-btn").style.display = isSold ? "none" : "inline-block";
       document.getElementById("fs-edit-btn").onclick = () => startEditListing(item.id);
       document.getElementById("fs-sold-btn").onclick = () => markListingSold(item.id);
       document.getElementById("fs-remove-btn").onclick = () => deleteListing(item.id);
@@ -1332,7 +1481,6 @@
       document.getElementById("fs-main-img")?.classList.remove("dragging");
     });
 
-    // Mobile 2-finger pinch-to-zoom + 1-finger pan when zoomed
     const viewerStage = document.getElementById("viewer-stage");
     function getTouchDistance(touches) {
       const dx = touches[0].clientX - touches[1].clientX;
@@ -1388,7 +1536,6 @@
       a.remove();
     }
 
-    // Chat & Rating Modal
     function openChatModal(item) {
       activeListingForModal = item;
       const seller = item.seller_username || item.sellerUsername || "Seller";
@@ -1460,7 +1607,6 @@
       }
     }
 
-    // Public Seller Portfolio Modal
     async function openPublicPortfolio(sellerUid, sellerName) {
       if (!sellerUid) return;
       document.getElementById("pub-pf-title").textContent = `@${sellerName} Portfolio`;
@@ -1479,7 +1625,12 @@
       const reviews = Array.isArray(data.sellerReviews) ? data.sellerReviews : [];
       document.getElementById("pub-pf-body").innerHTML = `
         <div class="copy-box">
-          <div><strong>@${escapeHtml(u.username || sellerName)}</strong> • Trust <strong>${u.trustScore ?? 20}/100</strong> ${u.ratingAvg != null ? `• ${u.ratingAvg} ★` : ""}</div>
+          <div class="row">
+            <strong>@${escapeHtml(u.username || sellerName)}</strong>
+            ${renderRoleBadge(Boolean(u.isFounder))}
+            • Trust <strong>${u.trustScore ?? 20}/100</strong>
+            ${u.ratingAvg != null ? `• ${u.ratingAvg} ★` : ""}
+          </div>
           <div class="muted" style="margin-top:4px;">Active: ${data.activeCount ?? 0} • Sold: ${data.soldCount ?? 0} • Deals: ${u.dealsCount ?? 0}</div>
           <div class="muted" style="margin-top:4px;">Listing Views: ${u.totalListingViews ?? 0} • Portfolio Views: ${u.portfolioViews ?? 0}</div>
         </div>
@@ -1499,7 +1650,6 @@
       document.getElementById("public-portfolio-modal").classList.remove("open");
     }
 
-    // Portfolio Tab
     async function loadMyPortfolio() {
       if (!currentUser?.uid) {
         document.getElementById("portfolio-unauth").style.display = "block";
@@ -1518,6 +1668,10 @@
 
       myPortfolioCache = data;
       const u = data.user || currentUser;
+      currentUser = { ...currentUser, ...u };
+      saveSessionCache(currentAuth, currentUser);
+      applyUserBadgeUI();
+
       const soldListings = Array.isArray(data.soldListings)
         ? data.soldListings
         : allListingsCache.filter((l) => (l.seller_uid || l.sellerUid) === currentUser.uid && String(l.status || "").toLowerCase() === "sold");
@@ -1528,15 +1682,24 @@
       const soldCount = Math.max(soldListings.length, Number(data.soldCount ?? u.soldCount ?? 0));
 
       document.getElementById("pf-username").textContent = `@${u.username || currentUser.username}`;
+      const roleEl = document.getElementById("pf-role-badge");
+      roleEl.className = u.isFounder ? "badge-founder" : "badge-community";
+      roleEl.textContent = u.isFounder ? "Founder" : "Community";
+      document.getElementById("pf-plan-buttons").style.display = u.isFounder ? "none" : "flex";
+
       document.getElementById("pf-account-age").textContent = u.createdAt
         ? `Member since ${new Date(Number(u.createdAt)).toLocaleDateString()}`
         : "Active Pioneer";
-      document.getElementById("pf-plan-name").textContent = u.planTier || "free_trial";
-      document.getElementById("pf-plan-expiry").textContent = u.planExpiresAt
-        ? `Expires ${new Date(Number(u.planExpiresAt)).toLocaleDateString()}`
-        : "—";
-      document.getElementById("pf-slots-used").textContent = `${data.activeCount ?? 0} / ${data.maxSlots ?? 5}`;
-      document.getElementById("pf-slots-detail").textContent = `Extra slots: ${u.extraSlots ?? 0}`;
+      document.getElementById("pf-plan-name").textContent = u.isFounder ? "Founder Unlimited" : (u.planTier || "free_trial");
+      document.getElementById("pf-plan-expiry").textContent = u.isFounder
+        ? "No payment or expiry required"
+        : (u.planExpiresAt ? `Expires ${new Date(Number(u.planExpiresAt)).toLocaleDateString()}` : "—");
+      document.getElementById("pf-slots-used").textContent = u.isFounder
+        ? `${data.activeCount ?? 0} / ∞`
+        : `${u.listingsUsed ?? data.activeCount ?? 0} / ${data.maxSlots ?? 5}`;
+      document.getElementById("pf-slots-detail").textContent = u.isFounder
+        ? "Unlimited Founder access"
+        : `Extra slots: ${u.extraSlots ?? 0} • Remaining: ${u.remainingSlots ?? 0}`;
       document.getElementById("pf-trust-score").textContent = `${u.trustScore ?? 20} / 100`;
       document.getElementById("pf-rating-avg").textContent = sellerReviews.length
         ? `${(sellerReviews.reduce((s, r) => s + Number(r.rating || 0), 0) / sellerReviews.length).toFixed(1)} ★ avg`
@@ -1585,6 +1748,10 @@
     }
 
     async function buyPlan(planTier, amountPi, memo) {
+      if (currentUser?.isFounder) {
+        setStatus("Founder account has unlimited listings — no payment needed.");
+        return;
+      }
       if (!window.Pi || !currentAuth?.accessToken) {
         setStatus("Sign in with Pi first.");
         return;
@@ -1628,6 +1795,7 @@
         btn.textContent = "↻ Refreshing...";
       }
       try {
+        await loadAppConfig();
         await loadListings();
         if (currentUser?.uid) {
           await loadMyPortfolio();
@@ -1649,3 +1817,4 @@
   </script>
 </body>
 </html>
+
