@@ -426,7 +426,7 @@
               <div class="muted" id="pf-plan-expiry" style="margin-top:4px;">—</div>
             </div>
             <div class="stat-box">
-             <div class="muted">Credits Used (No Refund)</div>
+              <div class="muted">Credits Used (No Refund)</div>
               <div class="stat-val" id="pf-slots-used">0 / 5</div>
               <div class="muted" id="pf-slots-detail" style="margin-top:4px;">—</div>
             </div>
@@ -1101,11 +1101,21 @@
     }
 
     async function loadListings() {
-      const resp = await fetch(apiUrl("/api/listings"), { cache: "no-store" });
-      const data = await resp.json().catch(() => ({}));
-      allListingsCache = Array.isArray(data.listings) ? data.listings : (Array.isArray(data) ? data : []);
-      renderMarketplaceGrid();
-      renderMyListings();
+      const grid = document.getElementById("listings-grid");
+      try {
+        const resp = await fetch(apiUrl("/api/listings"), { cache: "no-store" });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(data.error || `Failed to load listings (${resp.status})`);
+        }
+        allListingsCache = Array.isArray(data.listings) ? data.listings : (Array.isArray(data) ? data : []);
+        renderMarketplaceGrid();
+        renderMyListings();
+      } catch (err) {
+        if (grid) {
+          grid.innerHTML = `<p class="muted" style="color:#f87171;">Could not load listings: ${escapeHtml(err?.message || err)}</p>`;
+        }
+      }
     }
 
     function renderMarketplaceGrid() {
@@ -1638,8 +1648,7 @@
         <div style="margin-top:8px;">
           ${reviews.length ? reviews.map((r) => `
             <div class="review-row">
-                           <strong>${r.rating} ★</strong> <span class="muted">by @${escapeHtml(r.reviewer_username || r.reviewerUid || "Pioneer")}</span> ${renderRoleBadge(Boolean(r.reviewer_is_founder))}
-</span>
+              <strong>${r.rating} ★</strong> <span class="muted">by @${escapeHtml(r.reviewer_username || r.reviewerUid || "Pioneer")}</span> ${renderRoleBadge(Boolean(r.reviewer_is_founder))}
               ${r.comment ? `<div class="muted" style="margin-top:4px;">${escapeHtml(r.comment)}</div>` : ""}
             </div>
           `).join("") : `<p class="muted">No reviews yet.</p>`}
@@ -1698,12 +1707,9 @@
       document.getElementById("pf-slots-used").textContent = u.isFounder
         ? `${data.activeCount ?? 0} / ∞`
         : `${u.listingsUsed ?? data.activeCount ?? 0} / ${data.maxSlots ?? 5}`;
-                document.getElementById("pf-slots-detail").textContent = u.isFounder
+      document.getElementById("pf-slots-detail").textContent = u.isFounder
         ? "Unlimited Founder access"
         : `Active: ${data.activeCount ?? 0} • Extra: ${u.extraSlots ?? 0} • Left: ${u.remainingSlots ?? 0}`;
-
-        ? "Unlimited Founder access"
-        : `Extra slots: ${u.extraSlots ?? 0} • Remaining: ${u.remainingSlots ?? 0}`;
       document.getElementById("pf-trust-score").textContent = `${u.trustScore ?? 20} / 100`;
       document.getElementById("pf-rating-avg").textContent = sellerReviews.length
         ? `${(sellerReviews.reduce((s, r) => s + Number(r.rating || 0), 0) / sellerReviews.length).toFixed(1)} ★ avg`
@@ -1722,8 +1728,7 @@
       document.getElementById("pf-seller-reviews").innerHTML = sellerReviews.length
         ? sellerReviews.map((r) => `
             <div class="review-row">
-                            <strong>${r.rating} ★</strong> <span class="muted">from @${escapeHtml(r.reviewer_username || r.reviewerUid || "Pioneer")}</span> ${renderRoleBadge(Boolean(r.reviewer_is_founder))}
-</span>
+              <strong>${r.rating} ★</strong> <span class="muted">from @${escapeHtml(r.reviewer_username || r.reviewerUid || "Pioneer")}</span> ${renderRoleBadge(Boolean(r.reviewer_is_founder))}
               ${r.comment ? `<div class="muted" style="margin-top:4px;">${escapeHtml(r.comment)}</div>` : ""}
             </div>
           `).join("")
@@ -1737,8 +1742,7 @@
       document.getElementById("pf-buyer-reviews").innerHTML = buyerReviews.length
         ? buyerReviews.map((r) => `
             <div class="review-row">
-                            <strong>${r.rating} ★</strong> <span class="muted">for seller @${escapeHtml(r.seller_username || r.sellerUid)}</span> ${renderRoleBadge(Boolean(r.seller_is_founder))}
-</span>
+              <strong>${r.rating} ★</strong> <span class="muted">for seller @${escapeHtml(r.seller_username || r.sellerUid)}</span> ${renderRoleBadge(Boolean(r.seller_is_founder))}
               ${r.comment ? `<div class="muted" style="margin-top:4px;">${escapeHtml(r.comment)}</div>` : ""}
             </div>
           `).join("")
@@ -1815,6 +1819,7 @@
         }
       }
     }
+
     // Save & show last 3 entries for input boxes using localStorage + <datalist>
     const RECENT_PREFIX = "smallcart_recent_v1_";
     const TRACKED_INPUT_IDS = [
@@ -1875,8 +1880,6 @@
     }
 
     initRecentInputs();
-
-
     loadSessionCache();
     applyUserBadgeUI();
     renderFormPreviews();
@@ -1884,4 +1887,3 @@
   </script>
 </body>
 </html>
-
