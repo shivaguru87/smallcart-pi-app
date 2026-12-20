@@ -786,6 +786,72 @@ const sharedHelpers = {
   piPlatformRequest
 };
 
+// Enrich every marketplace listing with Founder badge & Trust Score
+app.get("/api/listings", (req, res) => {
+  try {
+    const db = loadDb();
+    const enriched = (db.listings || []).map((item) => {
+      const seller = db.users[item.sellerUid] || {
+        uid: item.sellerUid,
+        username: item.sellerUsername
+      };
+      const founder = isFounderUser(seller);
+      const trust = computeTrustScore(seller, db);
+      return {
+        ...item,
+        price_pi: item.pricePi,
+        seller_uid: item.sellerUid,
+        seller_username: item.sellerUsername || seller.username || "Seller",
+        sellerIsFounder: founder,
+        seller_is_founder: founder,
+        isFounder: founder,
+        sellerTrustScore: trust,
+        seller_trust_score: trust,
+        created_at: item.createdAt
+      };
+    });
+    return res.json({ ok: true, listings: enriched });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Save a buyer-to-seller meetup rating (fixes Rating failed 404)
+app.post("/api/reviews", async (req, res) => {
+  try {
+    const db = loadDb();
+    const b = req.body || {};
+    const sellerUid = String(b.sellerUid || b.seller_uid || "").trim();
+    const reviewerUid = String(b.reviewerUid || b.reviewer_uid || b.buyerUid || "").trim();
+    const rating = Math.min(5, Math.max(1, Number(b.rating || 5)));
+    const comment = String(b.comment || "").trim().slice(0, 500);
+
+    if (!sellerUid) {
+      return res.status(400).json({ ok: false, error: "Missing sellerUid." });
+    }
+    if (reviewerUid && reviewerUid === sellerUid) {
+      return res.status(400).json({ ok: false, error: "You cannot rate yourself." });
+    }
+
+    const review = {
+      id: `rev_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      sellerUid,
+      reviewerUid: reviewerUid || null,
+      rating,
+      comment,
+      createdAt: Date.now()
+    };
+
+    db.reviews.unshift(review);
+    await saveDbAsync(db);
+
+    return res.json({ ok: true, review });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+
 app.use("/api/auth", createAuthRouter(sharedHelpers));
 app.use("/api/listings", createListingsRouter(sharedHelpers));
 app.use("/api/payments", createPaymentsRouter(sharedHelpers));
