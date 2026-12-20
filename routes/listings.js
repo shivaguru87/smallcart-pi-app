@@ -114,7 +114,11 @@ function createListingsRouter({
       };
 
       db.listings.push(listing);
-      saveDb(db);
+      if (!summary.isFounder) {
+      const currentUsed = Math.max(Number(user.listingsUsed || 0), Number(summary.listingsUsed || 0));
+      user.listingsUsed = currentUsed + 1;
+    }
+    saveDb(db);
       return res.json({ ok: true, listing, user: getUserSummary(user, db) });
     } catch (err) {
       return res.status(400).json({ ok: false, error: err.message });
