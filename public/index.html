@@ -863,12 +863,13 @@
       clearThumbnail();
     }
 
-    async function submitListingForm() {
-      if (!currentUser) {
+        async function submitListingForm() {
+      if (!currentUser || !currentAuth?.accessToken) {
         setStatus("Please sign in with Pi first.");
         return;
       }
       const payload = {
+        accessToken: currentAuth.accessToken,
         sellerUid: currentUser.uid,
         sellerUsername: currentUser.username,
         title: document.getElementById("title-input").value.trim(),
