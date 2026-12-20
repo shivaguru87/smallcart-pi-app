@@ -44,6 +44,7 @@
       padding: 8px 12px; font-weight: bold; font-size: 12px; cursor: pointer;
     }
     button:hover { background: #fbbf24; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.sec { background: #334155; color: #f8fafc; }
     button.sec:hover { background: #475569; }
     button.ok { background: #22c55e; color: #0f172a; }
@@ -64,11 +65,38 @@
     }
     .stat-val { font-size: 20px; font-weight: bold; color: #fbbf24; margin-top: 4px; }
     .item-card {
+      position: relative;
       background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px;
       display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
-      cursor: pointer; transition: border-color 0.15s, transform 0.15s;
+      cursor: pointer; transition: border-color 0.15s, transform 0.15s; overflow: hidden;
     }
     .item-card:hover { border-color: #f59e0b; transform: translateY(-2px); }
+    .profile-result-card {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .badge-reg {
+      display: inline-block; background: #052e16; color: #4ade80; border: 1px solid #22c55e;
+      border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: bold;
+    }
+    .badge-unreg {
+      display: inline-block; background: #27272a; color: #cbd5e1; border: 1px solid #64748b;
+      border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: bold;
+    }
+    .sold-ribbon {
+      position: absolute; top: 12px; left: -30px; z-index: 4;
+      background: #ef4444; color: #fff; font-size: 10px; font-weight: bold;
+      letter-spacing: 0.08em; padding: 4px 36px; transform: rotate(-35deg);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45); pointer-events: none;
+    }
+    .sold-pill {
+      display: inline-block; background: #7f1d1d; color: #fecaca; border: 1px solid #ef4444;
+      border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: bold;
+    }
+    .views-pill {
+      display: inline-block; background: #1e293b; color: #cbd5e1; border: 1px solid #475569;
+      border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: bold;
+    }
     .thumb-wrap { position: relative; margin-bottom: 8px; }
     .thumb-img {
       width: 100%; height: 150px; object-fit: cover; border-radius: 8px;
@@ -84,11 +112,21 @@
       border: 1px dashed #475569; display: flex;
       align-items: center; justify-content: center; color: #94a3b8; font-size: 12px;
     }
-    .preview-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .preview-thumb {
-      width: 64px; height: 48px; object-fit: cover; border-radius: 6px;
-      border: 1px solid #475569;
+    .preview-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .preview-tile {
+      position: relative; background: #0f172a; border: 1px solid #475569;
+      border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 4px;
     }
+    .preview-thumb {
+      width: 84px; height: 60px; object-fit: cover; border-radius: 6px;
+      border: 1px solid #334155; display: block;
+    }
+    .preview-actions { display: flex; gap: 4px; }
+    .preview-actions button, .preview-actions label {
+      font-size: 10px; padding: 3px 6px; border-radius: 5px; cursor: pointer;
+      font-weight: bold; background: #334155; color: #f8fafc; border: none;
+    }
+    .preview-actions button.rm { background: #ef4444; color: #fff; }
     .price { color: #fbbf24; font-weight: bold; font-size: 15px; }
     .trust {
       display: inline-block; background: #172554; color: #93c5fd; border: 1px solid #3b82f6;
@@ -113,7 +151,7 @@
     .modal-bg.open { display: flex; }
     .modal-box {
       background: #1e293b; border: 1px solid #475569; border-radius: 12px;
-      max-width: 520px; width: 100%; padding: 16px; max-height: 90vh; overflow-y: auto;
+      max-width: 560px; width: 100%; padding: 16px; max-height: 90vh; overflow-y: auto;
     }
     .copy-box {
       background: #0f172a; border: 1px dashed #64748b; border-radius: 8px;
@@ -154,7 +192,7 @@
     .viewer-stage img {
       max-width: 95%; max-height: 95%; object-fit: contain;
       transform-origin: center center; transition: transform 0.12s ease-out;
-      cursor: grab;
+      cursor: grab; touch-action: none;
     }
     .viewer-stage img.dragging { cursor: grabbing; transition: none; }
     .slide-nav-btn {
@@ -195,6 +233,7 @@
     <div class="row">
       <span id="user-badge" class="muted">Not signed in</span>
       <button id="login-btn" onclick="loginWithPi()">Sign in with Pi</button>
+      <button id="globalRefreshBtn" type="button" class="sec" onclick="refreshSmallCart()">↻ Refresh</button>
     </div>
   </header>
 
@@ -217,7 +256,7 @@
       </div>
     </div>
 
-    <!-- Dedicated Navigation Tabs -->
+    <!-- Main Navigation Tabs -->
     <nav class="nav-tabs" aria-label="SmallCart Sections">
       <button id="tab-btn-search" class="tab-btn active" onclick="switchTab('search')">🔍 Marketplace & Search</button>
       <button id="tab-btn-listings" class="tab-btn" onclick="switchTab('listings')">📦 Post & My Listings</button>
@@ -228,15 +267,31 @@
 
     <!-- TAB 1: MARKETPLACE & SEARCH -->
     <section id="tab-search" class="tab-panel active">
+      <!-- Username / Pioneer Profile Search -->
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <div>
+            <strong>Search Pioneer Usernames & Portfolios</strong>
+            <div class="muted">Shows both registered SmallCart accounts (with full portfolio stats) and unregistered Pioneer usernames.</div>
+          </div>
+          <div class="row">
+            <input id="username-search-input" placeholder="Search @username..." onkeydown="if(event.key==='Enter') searchUsers()" style="min-width:200px;" />
+            <button type="button" onclick="searchUsers()">Search User</button>
+            <button type="button" class="sec" onclick="clearUserSearch()">Clear</button>
+          </div>
+        </div>
+        <div id="user-search-results" class="grid" style="margin-top:8px;"></div>
+      </div>
+
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:10px;">
           <div>
             <strong>Search Marketplace</strong>
-            <div class="muted">Filter by item, city, or seller — click any card for full-screen slideshow & zoom.</div>
+            <div class="muted">Filter by item, city, or seller — click any card for full-screen slideshow & pinch/zoom.</div>
           </div>
           <div class="row">
-            <input id="search-input" placeholder="Search item, city, @seller..." oninput="loadListings()" style="min-width:210px;" />
-            <select id="filter-category" onchange="loadListings()">
+            <input id="search-input" placeholder="Search item, city, @seller..." oninput="renderMarketplaceGrid()" style="min-width:210px;" />
+            <select id="filter-category" onchange="renderMarketplaceGrid()">
               <option value="All">All Categories</option>
               <option value="General">General</option>
               <option value="Electronics">Electronics</option>
@@ -271,11 +326,11 @@
           <input id="city-input" placeholder="City / Meetup Area" style="width:150px;" />
         </div>
         <div class="row" style="margin-top:8px;">
-          <label class="muted">Product Photos (up to 5 for slideshow):</label>
-          <input id="thumb-input" type="file" accept="image/*" multiple onchange="handleThumbSelect(event)" />
-          <div id="thumb-preview-strip" class="preview-strip"></div>
-          <button type="button" class="sec" onclick="clearThumbnail()">Clear Photos</button>
+          <label class="muted">Product Photos (up to 5 — add, replace, or remove):</label>
+          <input id="thumb-input" type="file" accept="image/*" multiple onchange="handleAddPhotos(event)" />
+          <button type="button" class="sec" onclick="clearThumbnail()">Clear All Photos</button>
         </div>
+        <div id="thumb-preview-strip" class="preview-strip" style="margin-top:8px;"></div>
         <div class="row" style="margin-top:8px;">
           <textarea id="desc-input" rows="2" placeholder="Describe item condition & preferred public meetup spot..." style="flex:1;min-width:220px;"></textarea>
           <button id="submit-listing-btn" onclick="submitListingForm()">Publish Listing</button>
@@ -339,9 +394,9 @@
               <div class="muted" id="pf-rating-avg" style="margin-top:4px;">No ratings yet</div>
             </div>
             <div class="stat-box">
-              <div class="muted">Completed Deals</div>
+              <div class="muted">Completed Deals & Views</div>
               <div class="stat-val" id="pf-deals-summary">0 Sold / 0 Rated</div>
-              <div class="muted" style="margin-top:4px;">Seller + Buyer activity</div>
+              <div class="muted" id="pf-views-summary" style="margin-top:4px;">0 Listing Views • 0 Portfolio Views</div>
             </div>
           </div>
         </div>
@@ -361,8 +416,8 @@
           </div>
           <div id="pf-seller-reviews"></div>
           <div style="margin-top:12px;">
-            <strong style="font-size:13px;">Sold Items History</strong>
-            <div id="pf-sold-list" style="margin-top:8px;"></div>
+            <strong style="font-size:13px;">Sold Items History (with Sold Ribbon)</strong>
+            <div id="pf-sold-list" class="grid" style="margin-top:8px;"></div>
           </div>
         </div>
 
@@ -384,7 +439,7 @@
     </section>
   </div>
 
-  <!-- Fullscreen Listing Detail + Slideshow + Zoom + Download Modal -->
+  <!-- Fullscreen Listing Detail + Slideshow + Pinch/Zoom + Download Modal -->
   <div id="fullscreen-modal" class="fs-modal">
     <div class="fs-topbar">
       <div class="row">
@@ -399,6 +454,7 @@
         <div class="viewer-toolbar">
           <div class="row">
             <span id="fs-slide-counter" class="muted">Photo 1 of 1</span>
+            <span class="muted">• Pinch with 2 fingers or drag</span>
           </div>
           <div class="row">
             <button type="button" class="sec" onclick="changeZoom(-0.25)">Zoom Out (-)</button>
@@ -423,7 +479,11 @@
         <div>
           <div class="row" style="justify-content:space-between;margin-bottom:8px;">
             <span id="fs-price" class="price" style="font-size:22px;">0 Pi</span>
-            <span id="fs-trust-badge" class="trust">Trust 0/100</span>
+            <div class="row">
+              <span id="fs-views-badge" class="views-pill">👁 0 viewers</span>
+              <span id="fs-status-badge" class="sold-pill" style="display:none;">SOLD</span>
+              <span id="fs-trust-badge" class="trust">Trust 0/100</span>
+            </div>
           </div>
           <h2 id="fs-title" style="margin:4px 0 8px 0;font-size:20px;"></h2>
           <div id="fs-submeta" class="muted" style="margin-bottom:12px;"></div>
@@ -493,7 +553,7 @@
           <option value="1">1 ★ Poor</option>
         </select>
         <input id="review-note" placeholder="Short note (optional)" style="flex:1;" />
-        <button class="ok" onclick="submitReview()">Rate</button>
+        <button id="submit-review-btn" class="ok" onclick="submitReview()">Rate</button>
       </div>
       <div style="text-align:right;margin-top:12px;">
         <button class="sec" onclick="closeModal()">Close</button>
@@ -501,7 +561,7 @@
     </div>
   </div>
 
-      <script>
+  <script>
     const IS_SANDBOX = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
     window.Pi?.init({ version: "2.0", sandbox: IS_SANDBOX });
 
@@ -517,9 +577,11 @@
     let activeListingForModal = null;
     let selectedImages = [];
     let editingListingId = null;
-    let allActiveListings = [];
+    let allListingsCache = [];
+    let myPortfolioCache = null;
+    const viewedListingsSession = new Set();
 
-    // Fullscreen slideshow + zoom/pan state
+    // Fullscreen slideshow + zoom/pan + pinch state
     let fsListing = null;
     let fsSlideIndex = 0;
     let fsZoom = 1;
@@ -528,18 +590,13 @@
     let isDraggingImg = false;
     let dragStartX = 0;
     let dragStartY = 0;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
 
     function saveSessionCache(auth, user) {
       try {
         if (auth) localStorage.setItem(SMALLCART_AUTH_KEY, JSON.stringify(auth));
         if (user) localStorage.setItem(SMALLCART_USER_KEY, JSON.stringify(user));
-      } catch (_) {}
-    }
-
-    function clearSessionCache() {
-      try {
-        localStorage.removeItem(SMALLCART_AUTH_KEY);
-        localStorage.removeItem(SMALLCART_USER_KEY);
       } catch (_) {}
     }
 
@@ -550,6 +607,18 @@
         if (auth) currentAuth = auth;
         if (user) currentUser = user;
       } catch (_) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getListingViews(item) {
+      return Number(item?.views ?? item?.view_count ?? item?.viewsCount ?? 0) || 0;
     }
 
     function applyUserBadgeUI() {
@@ -588,13 +657,94 @@
     function clearSearchFilters() {
       document.getElementById("search-input").value = "";
       document.getElementById("filter-category").value = "All";
-      loadListings();
+      renderMarketplaceGrid();
+    }
+
+    // Username Search (Registered + Unregistered Pioneer Usernames)
+    async function searchUsers() {
+      const q = (document.getElementById("username-search-input").value || "").trim().replace(/^@/, "");
+      const container = document.getElementById("user-search-results");
+      container.innerHTML = `<p class="muted">Searching...</p>`;
+
+      const resp = await fetch(apiUrl(`/api/users/search?q=${encodeURIComponent(q)}`), { cache: "no-store" });
+      const data = await resp.json().catch(() => ({}));
+      const results = Array.isArray(data.results) ? data.results : [];
+
+      if (!results.length) {
+        container.innerHTML = `<p class="muted">No matching usernames found.</p>`;
+        return;
+      }
+
+      container.innerHTML = results.map((u) => {
+        const safeName = escapeHtml(u.username || "Pioneer");
+        const safeUid = escapeHtml(u.uid || "");
+        if (u.registered) {
+          return `
+            <div class="profile-result-card">
+              <div class="row" style="justify-content:space-between;">
+                <strong>@${safeName}</strong>
+                <span class="badge-reg">Registered Account</span>
+              </div>
+              <div class="muted">
+                Trust <strong>${u.trustScore ?? 20}/100</strong>
+                ${u.ratingAvg != null ? ` • ${u.ratingAvg} ★` : ""}
+              </div>
+              <div class="muted">
+                Active: ${u.activeCount ?? 0} • Sold: ${u.soldCount ?? 0} • Deals: ${u.dealsCount ?? 0}
+              </div>
+              <div class="muted">
+                Listing Views: ${u.totalListingViews ?? 0} • Portfolio Views: ${u.portfolioViews ?? 0}
+              </div>
+              <div class="row">
+                <button type="button" class="sec" onclick="openPublicPortfolio('${safeUid}', '${safeName}')">View Portfolio</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="profile-result-card">
+            <div class="row" style="justify-content:space-between;">
+              <strong>@${safeName}</strong>
+              <span class="badge-unreg">Not on SmallCart yet</span>
+            </div>
+            <div class="muted">${escapeHtml(u.message || "Has not created a SmallCart account yet.")}</div>
+            <div class="row">
+              <button type="button" class="sec" onclick="copyText('@${safeName}', 'Copied @${safeName}')">Copy @Username</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function clearUserSearch() {
+      document.getElementById("username-search-input").value = "";
+      document.getElementById("user-search-results").innerHTML = "";
+    }
+
+    function copyText(text, statusText) {
+      navigator.clipboard?.writeText(text);
+      setStatus(statusText || `Copied ${text}`);
     }
 
     function renderFormPreviews() {
       const strip = document.getElementById("thumb-preview-strip");
+      if (!selectedImages.length) {
+        strip.innerHTML = `<span class="muted">No photos selected.</span>`;
+        return;
+      }
       strip.innerHTML = selectedImages
-        .map((src, idx) => `<img class="preview-thumb" src="${src}" alt="Photo ${idx + 1}" />`)
+        .map((src, idx) => `
+          <div class="preview-tile">
+            <img class="preview-thumb" src="${src}" alt="Photo ${idx + 1}" />
+            <div class="preview-actions">
+              <label>
+                Replace
+                <input type="file" accept="image/*" style="display:none;" onchange="replaceEditPhoto(${idx}, event)" />
+              </label>
+              <button type="button" class="rm" onclick="removeEditPhoto(${idx})">Remove</button>
+            </div>
+          </div>
+        `)
         .join("");
     }
 
@@ -628,14 +778,40 @@
       });
     }
 
-    async function handleThumbSelect(event) {
-      const files = Array.from(event.target.files || []).slice(0, 5);
-      if (files.length === 0) return;
+    async function handleAddPhotos(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      const remaining = Math.max(0, 5 - selectedImages.length);
+      if (remaining === 0) {
+        setStatus("Maximum 5 photos allowed per listing. Remove one first.");
+        event.target.value = "";
+        return;
+      }
       setStatus("Resizing photos...");
-      const compressed = await Promise.all(files.map(compressImageFile));
-      selectedImages = compressed.filter(Boolean);
+      const compressed = await Promise.all(files.slice(0, remaining).map(compressImageFile));
+      selectedImages = selectedImages.concat(compressed.filter(Boolean));
+      event.target.value = "";
       renderFormPreviews();
       setStatus(`Ready with ${selectedImages.length} photo(s).`);
+    }
+
+    async function replaceEditPhoto(index, event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      setStatus("Replacing photo...");
+      const compressed = await compressImageFile(file);
+      if (compressed) {
+        selectedImages[index] = compressed;
+        renderFormPreviews();
+        setStatus(`Replaced photo ${index + 1}.`);
+      }
+      event.target.value = "";
+    }
+
+    function removeEditPhoto(index) {
+      selectedImages.splice(index, 1);
+      renderFormPreviews();
+      setStatus(`Removed photo. ${selectedImages.length} remaining.`);
     }
 
     async function loginWithPi() {
@@ -650,7 +826,7 @@
           console.log("Incomplete payment:", incompletePayment);
         });
 
-                const resp = await fetch(apiUrl("/api/auth/login"), {
+        const resp = await fetch(apiUrl("/api/auth/login"), {
           method: "POST",
           cache: "no-store",
           headers: { "Content-Type": "application/json" },
@@ -698,7 +874,7 @@
     }
 
     async function runTestAction(action) {
-        if (!currentAuth?.accessToken) {
+      if (!currentAuth?.accessToken) {
         setStatus("Sign in with Test Pioneer first.");
         return;
       }
@@ -724,170 +900,201 @@
     }
 
     function getListingImages(item) {
-      if (Array.isArray(item.images) && item.images.length > 0) return item.images;
-      if (item.thumbnailDataUrl) return [item.thumbnailDataUrl];
-      return [];
+      if (Array.isArray(item.images) && item.images.length) return item.images;
+      if (typeof item.images_json === "string") {
+        try {
+          const parsed = JSON.parse(item.images_json);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        } catch (_) {}
+      }
+      return item.thumbnail ? [item.thumbnail] : [];
     }
 
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
+    function buildListingCardHtml(item, options = {}) {
+      const imgs = getListingImages(item);
+      const isSold = String(item.status || "").toLowerCase() === "sold";
+      const safeId = escapeHtml(item.id);
+      const safeSellerUid = escapeHtml(item.seller_uid || item.sellerUid || "");
+      const safeSellerName = escapeHtml(item.seller_username || item.sellerUsername || "Seller");
+      const safeTitle = escapeHtml(item.title || "Untitled");
+      const safeCategory = escapeHtml(item.category || "General");
+      const safeCity = escapeHtml(item.city || "");
+      const safeDesc = escapeHtml(item.description || "");
+      const trust = item.sellerTrustScore ?? item.seller_trust_score ?? 20;
+      const price = Number(item.price_pi ?? item.pricePi ?? 0);
+      const views = getListingViews(item);
 
-    function escapeAttr(str) {
-      return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+      const mediaHtml = imgs.length
+        ? `<div class="thumb-wrap">
+             <img class="thumb-img" src="${imgs[0]}" alt="${safeTitle}" />
+             ${imgs.length > 1 ? `<span class="photo-count-badge">${imgs.length} photos</span>` : ""}
+           </div>`
+        : `<div class="thumb-wrap"><div class="thumb-placeholder">No photo</div></div>`;
+
+      const ribbonHtml = isSold ? `<div class="sold-ribbon">SOLD</div>` : "";
+      const soldPillHtml = isSold ? `<span class="sold-pill">SOLD</span>` : "";
+
+      let ownerBtns = "";
+      if (options.showOwnerActions) {
+        ownerBtns = `
+          <div class="row" style="margin-top:6px;" onclick="event.stopPropagation()">
+            <button type="button" class="sec" onclick="startEditListing('${safeId}')">Edit</button>
+            <button type="button" class="sec" onclick="markListingSold('${safeId}')">Mark Sold</button>
+            <button type="button" class="danger" onclick="deleteListing('${safeId}')">Remove</button>
+          </div>
+        `;
+      } else if (options.showRemoveOnly) {
+        ownerBtns = `
+          <div class="row" style="margin-top:6px;" onclick="event.stopPropagation()">
+            <button type="button" class="danger" onclick="deleteListing('${safeId}')">Remove Permanently</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="item-card" onclick="openFullscreenListing('${safeId}')">
+          ${ribbonHtml}
+          <div>
+            ${mediaHtml}
+            <div class="row" style="justify-content:space-between;">
+              <span class="price">${price} Pi</span>
+              <div class="row">
+                <span class="views-pill">👁 ${views}</span>
+                ${soldPillHtml}
+                <span class="trust">Trust ${trust}/100</span>
+              </div>
+            </div>
+            <div style="font-weight:bold;margin-top:4px;">${safeTitle}</div>
+            <div class="muted">${safeCategory}${safeCity ? ` • ${safeCity}` : ""}</div>
+            <div class="muted" style="margin-top:4px;">
+              Seller: <button type="button" class="link-btn" onclick="event.stopPropagation(); openPublicPortfolio('${safeSellerUid}', '${safeSellerName}')">@${safeSellerName}</button>
+            </div>
+            ${safeDesc ? `<div class="muted" style="margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${safeDesc}</div>` : ""}
+          </div>
+          ${ownerBtns}
+        </div>
+      `;
     }
 
     async function loadListings() {
-      const q = encodeURIComponent(document.getElementById("search-input").value.trim());
-      const category = encodeURIComponent(document.getElementById("filter-category").value);
-      const resp = await fetch(apiUrl(`/api/listings?q=${q}&category=${category}`), {
-        cache: "no-store"
-      });
-      const data = await resp.json().catch(() => ({ listings: [] }));
-      allActiveListings = Array.isArray(data.listings) ? data.listings : [];
-      renderListingsGrid(allActiveListings);
+      const resp = await fetch(apiUrl("/api/listings"), { cache: "no-store" });
+      const data = await resp.json().catch(() => ({}));
+      allListingsCache = Array.isArray(data.listings) ? data.listings : (Array.isArray(data) ? data : []);
+      renderMarketplaceGrid();
       renderMyListings();
     }
 
-    function renderListingsGrid(list) {
+    function renderMarketplaceGrid() {
       const grid = document.getElementById("listings-grid");
-      if (!list.length) {
+      const q = (document.getElementById("search-input").value || "").trim().toLowerCase();
+      const cat = document.getElementById("filter-category").value;
+
+      const filtered = allListingsCache.filter((item) => {
+        const status = String(item.status || "active").toLowerCase();
+        if (status === "sold" || status === "deleted") return false;
+        if (cat && cat !== "All" && item.category !== cat) return false;
+        if (!q) return true;
+        const hay = `${item.title || ""} ${item.city || ""} ${item.category || ""} ${item.seller_username || ""} ${item.description || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!filtered.length) {
         grid.innerHTML = `<p class="muted">No active listings match your filter.</p>`;
         return;
       }
-      grid.innerHTML = list
-        .map((item) => {
-          const imgs = getListingImages(item);
-          const thumbHtml = imgs.length
-            ? `<div class="thumb-wrap">
-                 <img class="thumb-img" src="${imgs[0]}" alt="${escapeHtml(item.title)}" />
-                 ${imgs.length > 1 ? `<span class="photo-count-badge">${imgs.length} photos</span>` : ""}
-               </div>`
-            : `<div class="thumb-placeholder">No Photo</div>`;
-          return `
-            <div class="item-card" onclick="openFullscreenListing('${escapeAttr(item.id)}')">
-              <div>
-                ${thumbHtml}
-                <div class="row" style="justify-content:space-between;">
-                  <span class="price">${Number(item.pricePi || 0)} Pi</span>
-                  <span class="trust">Trust ${item.sellerTrustScore ?? 20}/100</span>
-                </div>
-                <strong style="display:block;margin-top:6px;">${escapeHtml(item.title)}</strong>
-                <div class="muted">${escapeHtml(item.category || "General")} • ${escapeHtml(item.city || "Local")}</div>
-              </div>
-              <div class="muted">Seller: @${escapeHtml(item.sellerUsername || "Pioneer")}</div>
-            </div>
-          `;
-        })
-        .join("");
+      grid.innerHTML = filtered.map((item) => buildListingCardHtml(item)).join("");
     }
 
     function renderMyListings() {
       const grid = document.getElementById("my-listings-grid");
-      const slotsInfo = document.getElementById("my-slots-inline");
-      if (!currentUser) {
-        slotsInfo.textContent = "Sign in to manage your active listings and slots.";
+      const inline = document.getElementById("my-slots-inline");
+      if (!currentUser?.uid) {
         grid.innerHTML = `<p class="muted">Sign in to view and manage your listings.</p>`;
+        inline.textContent = "Sign in to manage your active listings and slots.";
         return;
       }
 
-      const mine = allActiveListings.filter((item) => item.sellerUid === currentUser.uid);
-      const maxSlots = currentUser.maxActiveListings ?? 5;
-      slotsInfo.textContent = `Active: ${mine.length} / ${maxSlots} slots used (${currentUser.remainingSlots ?? Math.max(0, maxSlots - mine.length)} remaining)`;
+      const mineActive = allListingsCache.filter((item) => {
+        const sellerUid = item.seller_uid || item.sellerUid;
+        const status = String(item.status || "active").toLowerCase();
+        return sellerUid === currentUser.uid && status !== "sold" && status !== "deleted";
+      });
 
-      if (!mine.length) {
-        grid.innerHTML = `<p class="muted">You have no active listings yet.</p>`;
+      const mineSoldCount = allListingsCache.filter((item) => {
+        const sellerUid = item.seller_uid || item.sellerUid;
+        return sellerUid === currentUser.uid && String(item.status || "").toLowerCase() === "sold";
+      }).length;
+
+      inline.textContent = `Active: ${mineActive.length} • Sold: ${mineSoldCount}`;
+
+      if (!mineActive.length) {
+        grid.innerHTML = `<p class="muted">No active listings. Post a new item above or check your Sold History in Portfolio.</p>`;
         return;
       }
-      grid.innerHTML = mine
-        .map((item) => {
-          const imgs = getListingImages(item);
-          return `
-            <div class="item-card" onclick="openFullscreenListing('${escapeAttr(item.id)}')">
-              <div>
-                ${imgs.length ? `<img class="thumb-img" src="${imgs[0]}" alt="${escapeHtml(item.title)}" style="margin-bottom:8px;" />` : ""}
-                <div class="price">${Number(item.pricePi || 0)} Pi</div>
-                <strong style="display:block;margin-top:4px;">${escapeHtml(item.title)}</strong>
-                <div class="muted">${escapeHtml(item.city || "Local")}</div>
-              </div>
-              <div class="row" onclick="event.stopPropagation()">
-                <button class="sec" onclick="startEditListingById('${escapeAttr(item.id)}')">Edit</button>
-                <button class="sec" onclick="markSold('${escapeAttr(item.id)}')">Mark Sold</button>
-                <button class="danger" onclick="deleteListing('${escapeAttr(item.id)}')">Remove</button>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
+      grid.innerHTML = mineActive.map((item) => buildListingCardHtml(item, { showOwnerActions: true })).join("");
     }
 
-    function startEditListingById(id) {
-      const found = allActiveListings.find((x) => x.id === id);
-      if (found) startEditListing(found);
-    }
-
-    function startEditListing(item) {
+    function startEditListing(listingId) {
+      const item = allListingsCache.find((l) => l.id === listingId);
+      if (!item) return;
       closeFullscreenModal();
       switchTab("listings");
       editingListingId = item.id;
-      document.getElementById("form-heading").textContent = `Editing Listing: ${item.title}`;
-      document.getElementById("submit-listing-btn").textContent = "Save Changes";
+      document.getElementById("form-heading").textContent = `Editing: ${item.title}`;
       document.getElementById("cancel-edit-btn").style.display = "inline-block";
-
+      document.getElementById("submit-listing-btn").textContent = "Save Changes";
       document.getElementById("title-input").value = item.title || "";
-      document.getElementById("price-input").value = item.pricePi ?? "";
+      document.getElementById("price-input").value = item.price_pi ?? item.pricePi ?? "";
       document.getElementById("category-input").value = item.category || "General";
       document.getElementById("city-input").value = item.city || "";
       document.getElementById("desc-input").value = item.description || "";
-
-      selectedImages = getListingImages(item);
+      selectedImages = [...getListingImages(item)];
       renderFormPreviews();
-      document.getElementById("listing-form-card").scrollIntoView({ behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function cancelEdit() {
       editingListingId = null;
       document.getElementById("form-heading").textContent = "Post a New Listing";
-      document.getElementById("submit-listing-btn").textContent = "Publish Listing";
       document.getElementById("cancel-edit-btn").style.display = "none";
-
+      document.getElementById("submit-listing-btn").textContent = "Publish Listing";
       document.getElementById("title-input").value = "";
       document.getElementById("price-input").value = "";
-      document.getElementById("category-input").value = "General";
       document.getElementById("city-input").value = "";
       document.getElementById("desc-input").value = "";
       clearThumbnail();
     }
 
-        async function submitListingForm() {
-      if (!currentUser || !currentAuth?.accessToken) {
+    async function submitListingForm() {
+      if (!currentAuth?.accessToken || !currentUser?.uid) {
         setStatus("Please sign in with Pi first.");
         return;
       }
-      const payload = {
-        accessToken: currentAuth.accessToken,
-        sellerUid: currentUser.uid,
-        sellerUsername: currentUser.username,
-        title: document.getElementById("title-input").value.trim(),
-        pricePi: Number(document.getElementById("price-input").value),
-        category: document.getElementById("category-input").value,
-        city: document.getElementById("city-input").value.trim(),
-        description: document.getElementById("desc-input").value.trim(),
-        images: selectedImages,
-        thumbnailDataUrl: selectedImages[0] || ""
-      };
-      if (!payload.title || !payload.city) {
-        setStatus("Enter both an item name and city/meetup area.");
+      const title = document.getElementById("title-input").value.trim();
+      const pricePi = Number(document.getElementById("price-input").value || 0);
+      const category = document.getElementById("category-input").value;
+      const city = document.getElementById("city-input").value.trim();
+      const description = document.getElementById("desc-input").value.trim();
+
+      if (!title) {
+        setStatus("Please enter an item title.");
         return;
       }
 
-      const isEdit = Boolean(editingListingId);
-      const url = isEdit ? `/api/listings/${encodeURIComponent(editingListingId)}` : "/api/listings";
-      const method = isEdit ? "PUT" : "POST";
+      const payload = {
+        accessToken: currentAuth.accessToken,
+        uid: currentUser.uid,
+        title,
+        price_pi: pricePi,
+        pricePi,
+        category,
+        city,
+        description,
+        images: selectedImages
+      };
+
+      const url = editingListingId ? `/api/listings/${encodeURIComponent(editingListingId)}` : "/api/listings";
+      const method = editingListingId ? "PATCH" : "POST";
 
       const resp = await fetch(apiUrl(url), {
         method,
@@ -896,165 +1103,277 @@
         body: JSON.stringify(payload)
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setStatus(data.error || "Could not save listing.");
+      if (!resp.ok || data.ok === false) {
+        setStatus(data.error || `Failed to save listing (${resp.status})`);
         return;
       }
-      if (data.user) {
-        currentUser = data.user;
-        saveSessionCache(currentAuth, currentUser);
-        applyUserBadgeUI();
-      }
+
       cancelEdit();
-      await loadListings();
-      setStatus(isEdit ? "Listing updated." : "Listing published to SmallCart.");
+      await refreshSmallCart(true);
+      setStatus(method === "PATCH" ? "Listing updated." : "Listing published.");
     }
 
-        async function markSold(id) {
+    async function markListingSold(listingId) {
       if (!currentAuth?.accessToken) {
-        setStatus("Please sign in with Pi first.");
+        setStatus("Sign in first.");
         return;
       }
-      const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(id)}/sold`), {
+      let resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(listingId)}/sold`), {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessToken: currentAuth.accessToken })
+        body: JSON.stringify({ accessToken: currentAuth.accessToken, uid: currentUser?.uid })
       });
+      if (resp.status === 404) {
+        resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(listingId)}`), {
+          method: "PATCH",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken: currentAuth.accessToken, uid: currentUser?.uid, status: "sold" })
+        });
+      }
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setStatus(data.error || "Could not mark listing as sold.");
+      if (!resp.ok || data.ok === false) {
+        setStatus(data.error || `Could not mark as sold (${resp.status})`);
         return;
       }
-      await loadListings();
       closeFullscreenModal();
-      setStatus("Listing marked as sold.");
+      await refreshSmallCart(true);
+      setStatus("Marked as SOLD — removed from active marketplace & My Listings, added to Sold History.");
     }
 
-    async function deleteListing(id) {
+    async function deleteListing(listingId) {
       if (!currentAuth?.accessToken) {
-        setStatus("Please sign in with Pi first.");
+        setStatus("Sign in first.");
         return;
       }
-      const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(id)}`), {
+      if (!confirm("Permanently remove this listing card from SmallCart? Your lifetime counts, ratings, and views stay preserved.")) return;
+      const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(listingId)}`), {
         method: "DELETE",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessToken: currentAuth.accessToken })
+        body: JSON.stringify({ accessToken: currentAuth.accessToken, uid: currentUser?.uid })
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setStatus(data.error || "Could not remove listing.");
+      if (!resp.ok || data.ok === false) {
+        setStatus(data.error || `Could not delete listing (${resp.status})`);
         return;
       }
-      await loadListings();
       closeFullscreenModal();
-      setStatus("Listing removed.");
+      await refreshSmallCart(true);
+      setStatus("Listing card permanently deleted. Lifetime portfolio stats preserved.");
     }
 
-    /* Fullscreen Listing Detail + Slideshow + Zoom + Download */
-    function applyImageTransform() {
+    async function recordListingView(listingId) {
+      if (!listingId || viewedListingsSession.has(listingId)) return;
+      viewedListingsSession.add(listingId);
+      try {
+        const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(listingId)}/view`), {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ viewerUid: currentUser?.uid || null })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && typeof data.views === "number") {
+          const target = allListingsCache.find((l) => l.id === listingId);
+          if (target) target.views = data.views;
+          if (fsListing && fsListing.id === listingId) {
+            fsListing.views = data.views;
+            document.getElementById("fs-views-badge").textContent = `👁 ${data.views} viewers`;
+          }
+          renderMarketplaceGrid();
+          renderMyListings();
+        }
+      } catch (_) {}
+    }
+
+    // Fullscreen Slideshow + Pinch/Pan/Zoom
+    function openFullscreenListing(listingId) {
+      const item = allListingsCache.find((l) => l.id === listingId)
+        || (myPortfolioCache?.soldListings || []).find((l) => l.id === listingId);
+      if (!item) return;
+
+      fsListing = item;
+      fsSlideIndex = 0;
+      resetZoom();
+
+      const imgs = getListingImages(item);
+      const isSold = String(item.status || "").toLowerCase() === "sold";
+      const isOwner = currentUser?.uid && (item.seller_uid || item.sellerUid) === currentUser.uid;
+      const sellerUid = item.seller_uid || item.sellerUid || "";
+      const sellerName = item.seller_username || item.sellerUsername || "Seller";
+      const trust = item.sellerTrustScore ?? item.seller_trust_score ?? 20;
+      const views = getListingViews(item);
+
+      document.getElementById("fs-top-title").textContent = item.title || "Listing Details";
+      document.getElementById("fs-top-meta").textContent = `${item.category || "General"} • ${item.city || ""}`;
+      document.getElementById("fs-price").textContent = `${Number(item.price_pi ?? item.pricePi ?? 0)} Pi`;
+      document.getElementById("fs-views-badge").textContent = `👁 ${views} viewers`;
+      document.getElementById("fs-status-badge").style.display = isSold ? "inline-block" : "none";
+      document.getElementById("fs-trust-badge").textContent = `Trust ${trust}/100`;
+      document.getElementById("fs-title").textContent = item.title || "";
+      document.getElementById("fs-submeta").textContent = `${item.category || "General"} • ${item.city || ""}`;
+      document.getElementById("fs-description").textContent = item.description || "No description provided.";
+
+      const sellerBtn = document.getElementById("fs-seller-btn");
+      sellerBtn.textContent = `@${sellerName}`;
+      sellerBtn.onclick = () => openPublicPortfolio(sellerUid, sellerName);
+      document.getElementById("fs-seller-stats").textContent = `Seller Trust Score: ${trust}/100`;
+      document.getElementById("fs-posted-date").textContent = item.created_at
+        ? `Posted: ${new Date(Number(item.created_at)).toLocaleString()}`
+        : "";
+
+      document.getElementById("fs-chat-btn").onclick = () => openChatModal(item);
+      const ownerBox = document.getElementById("fs-owner-actions");
+      ownerBox.style.display = isOwner ? "flex" : "none";
+      document.getElementById("fs-edit-btn").onclick = () => startEditListing(item.id);
+      document.getElementById("fs-sold-btn").onclick = () => markListingSold(item.id);
+      document.getElementById("fs-remove-btn").onclick = () => deleteListing(item.id);
+
+      renderSlideshow(imgs);
+      document.getElementById("fullscreen-modal").classList.add("open");
+      recordListingView(item.id);
+    }
+
+    function closeFullscreenModal() {
+      document.getElementById("fullscreen-modal").classList.remove("open");
+      fsListing = null;
+      resetZoom();
+    }
+
+    function renderSlideshow(imgs) {
+      const mainImg = document.getElementById("fs-main-img");
+      const noPhoto = document.getElementById("fs-no-photo");
+      const counter = document.getElementById("fs-slide-counter");
+      const thumbs = document.getElementById("fs-thumbs");
+
+      if (!imgs.length) {
+        mainImg.style.display = "none";
+        noPhoto.style.display = "block";
+        counter.textContent = "No photos";
+        thumbs.innerHTML = "";
+        return;
+      }
+
+      fsSlideIndex = ((fsSlideIndex % imgs.length) + imgs.length) % imgs.length;
+      mainImg.src = imgs[fsSlideIndex];
+      mainImg.style.display = "block";
+      noPhoto.style.display = "none";
+      counter.textContent = `Photo ${fsSlideIndex + 1} of ${imgs.length}`;
+      resetZoom();
+
+      thumbs.innerHTML = imgs
+        .map((src, i) => `
+          <button type="button" class="fs-thumb-btn ${i === fsSlideIndex ? "active" : ""}" onclick="selectSlide(${i})">
+            <img src="${src}" alt="Thumb ${i + 1}" />
+          </button>
+        `)
+        .join("");
+    }
+
+    function selectSlide(idx) {
+      if (!fsListing) return;
+      fsSlideIndex = idx;
+      renderSlideshow(getListingImages(fsListing));
+    }
+
+    function stepSlide(delta) {
+      if (!fsListing) return;
+      const imgs = getListingImages(fsListing);
+      if (!imgs.length) return;
+      fsSlideIndex = (fsSlideIndex + delta + imgs.length) % imgs.length;
+      renderSlideshow(imgs);
+    }
+
+    function applyZoomTransform() {
       const img = document.getElementById("fs-main-img");
+      if (!img) return;
       img.style.transform = `translate(${fsPanX}px, ${fsPanY}px) scale(${fsZoom})`;
       document.getElementById("fs-zoom-label").textContent = `${Math.round(fsZoom * 100)}%`;
+    }
+
+    function changeZoom(delta) {
+      fsZoom = Math.min(4, Math.max(1, Number((fsZoom + delta).toFixed(2))));
+      if (fsZoom === 1) { fsPanX = 0; fsPanY = 0; }
+      applyZoomTransform();
     }
 
     function resetZoom() {
       fsZoom = 1;
       fsPanX = 0;
       fsPanY = 0;
-      applyImageTransform();
+      applyZoomTransform();
     }
 
-    function changeZoom(delta) {
-      fsZoom = Math.min(4, Math.max(0.5, Number((fsZoom + delta).toFixed(2))));
-      if (fsZoom <= 1) {
-        fsPanX = 0;
-        fsPanY = 0;
-      }
-      applyImageTransform();
+    function handleStageWheel(e) {
+      e.preventDefault();
+      changeZoom(e.deltaY < 0 ? 0.2 : -0.2);
     }
 
-    function handleStageWheel(event) {
-      if (!fsListing || !getListingImages(fsListing).length) return;
-      event.preventDefault();
-      changeZoom(event.deltaY < 0 ? 0.2 : -0.2);
-    }
-
-    function startDrag(event) {
+    function startDrag(e) {
       if (fsZoom <= 1) return;
-      event.preventDefault();
       isDraggingImg = true;
-      dragStartX = event.clientX - fsPanX;
-      dragStartY = event.clientY - fsPanY;
+      dragStartX = e.clientX - fsPanX;
+      dragStartY = e.clientY - fsPanY;
       document.getElementById("fs-main-img").classList.add("dragging");
     }
 
-    window.addEventListener("mousemove", (event) => {
+    window.addEventListener("mousemove", (e) => {
       if (!isDraggingImg) return;
-      fsPanX = event.clientX - dragStartX;
-      fsPanY = event.clientY - dragStartY;
-      applyImageTransform();
+      fsPanX = e.clientX - dragStartX;
+      fsPanY = e.clientY - dragStartY;
+      applyZoomTransform();
     });
 
     window.addEventListener("mouseup", () => {
       if (!isDraggingImg) return;
       isDraggingImg = false;
-      document.getElementById("fs-main-img").classList.remove("dragging");
+      document.getElementById("fs-main-img")?.classList.remove("dragging");
     });
 
-    function renderSlideshow() {
-      if (!fsListing) return;
-      const imgs = getListingImages(fsListing);
-      const mainImg = document.getElementById("fs-main-img");
-      const noPhoto = document.getElementById("fs-no-photo");
-      const counter = document.getElementById("fs-slide-counter");
-      const prevBtn = document.getElementById("slide-prev-btn");
-      const nextBtn = document.getElementById("slide-next-btn");
-      const thumbsWrap = document.getElementById("fs-thumbs");
+    // Mobile 2-finger pinch-to-zoom + 1-finger pan when zoomed
+    const viewerStage = document.getElementById("viewer-stage");
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
 
-      resetZoom();
-
-      if (!imgs.length) {
-        mainImg.style.display = "none";
-        noPhoto.style.display = "block";
-        counter.textContent = "No Photos";
-        prevBtn.style.display = "none";
-        nextBtn.style.display = "none";
-        thumbsWrap.innerHTML = "";
-        return;
+    viewerStage.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        isDraggingImg = false;
+        pinchStartDist = getTouchDistance(e.touches);
+        pinchStartZoom = fsZoom;
+      } else if (e.touches.length === 1 && fsZoom > 1) {
+        isDraggingImg = true;
+        dragStartX = e.touches[0].clientX - fsPanX;
+        dragStartY = e.touches[0].clientY - fsPanY;
       }
+    }, { passive: false });
 
-      fsSlideIndex = ((fsSlideIndex % imgs.length) + imgs.length) % imgs.length;
-      mainImg.style.display = "block";
-      noPhoto.style.display = "none";
-      mainImg.src = imgs[fsSlideIndex];
-      counter.textContent = `Photo ${fsSlideIndex + 1} of ${imgs.length}`;
+    viewerStage.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dist = getTouchDistance(e.touches);
+        if (pinchStartDist > 0) {
+          const nextZoom = pinchStartZoom * (dist / pinchStartDist);
+          fsZoom = Math.min(4, Math.max(1, Number(nextZoom.toFixed(2))));
+          if (fsZoom === 1) { fsPanX = 0; fsPanY = 0; }
+          applyZoomTransform();
+        }
+      } else if (e.touches.length === 1 && isDraggingImg && fsZoom > 1) {
+        e.preventDefault();
+        fsPanX = e.touches[0].clientX - dragStartX;
+        fsPanY = e.touches[0].clientY - dragStartY;
+        applyZoomTransform();
+      }
+    }, { passive: false });
 
-      const showArrows = imgs.length > 1 ? "flex" : "none";
-      prevBtn.style.display = showArrows;
-      nextBtn.style.display = showArrows;
-
-      thumbsWrap.innerHTML = imgs
-        .map(
-          (src, idx) => `
-          <button type="button" class="fs-thumb-btn ${idx === fsSlideIndex ? "active" : ""}" onclick="goToSlide(${idx})">
-            <img src="${src}" alt="Slide ${idx + 1}" />
-          </button>
-        `
-        )
-        .join("");
-    }
-
-    function goToSlide(idx) {
-      fsSlideIndex = idx;
-      renderSlideshow();
-    }
-
-    function stepSlide(delta) {
-      fsSlideIndex += delta;
-      renderSlideshow();
-    }
+    viewerStage.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) pinchStartDist = 0;
+      if (e.touches.length === 0) isDraggingImg = false;
+    });
 
     function downloadCurrentSlide() {
       if (!fsListing) return;
@@ -1063,87 +1382,21 @@
       if (!src) return;
       const a = document.createElement("a");
       a.href = src;
-      a.download = `${(fsListing.title || "smallcart-item").replace(/\W+/g, "-").toLowerCase()}-${fsSlideIndex + 1}.jpg`;
+      a.download = `${(fsListing.title || "listing").replace(/\s+/g, "_")}_${fsSlideIndex + 1}.jpg`;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
     }
 
-    function openFullscreenListing(id) {
-      const item = allActiveListings.find((x) => x.id === id);
-      if (!item) return;
-      fsListing = item;
-      fsSlideIndex = 0;
-
-      document.getElementById("fs-top-title").textContent = item.title || "Listing Details";
-      document.getElementById("fs-top-meta").textContent = `${item.category || "General"} • ${item.city || "Local"}`;
-      document.getElementById("fs-price").textContent = `${Number(item.pricePi || 0)} Pi`;
-      document.getElementById("fs-trust-badge").textContent = `Trust ${item.sellerTrustScore ?? 20}/100`;
-      document.getElementById("fs-title").textContent = item.title || "";
-      document.getElementById("fs-submeta").textContent = `Category: ${item.category || "General"} • City: ${item.city || "Local"}`;
-      document.getElementById("fs-description").textContent = item.description || "No description provided.";
-
-      const sellerBtn = document.getElementById("fs-seller-btn");
-      sellerBtn.textContent = `@${item.sellerUsername || "Pioneer"}`;
-      sellerBtn.onclick = () => openPublicPortfolio(item.sellerUid, item.sellerUsername);
-
-      document.getElementById("fs-seller-stats").textContent = `Trust Score: ${item.sellerTrustScore ?? 20}/100`;
-      document.getElementById("fs-posted-date").textContent = item.createdAt
-        ? `Posted: ${new Date(Number(item.createdAt)).toLocaleDateString()}`
-        : "";
-
-      document.getElementById("fs-chat-btn").onclick = () => openChatModal(item);
-
-      const isOwner = Boolean(currentUser && item.sellerUid === currentUser.uid);
-      const ownerActions = document.getElementById("fs-owner-actions");
-      ownerActions.style.display = isOwner ? "flex" : "none";
-      if (isOwner) {
-        document.getElementById("fs-edit-btn").onclick = () => startEditListing(item);
-        document.getElementById("fs-sold-btn").onclick = () => markSold(item.id);
-        document.getElementById("fs-remove-btn").onclick = () => deleteListing(item.id);
-      }
-
-      renderSlideshow();
-      document.getElementById("fullscreen-modal").classList.add("open");
-    }
-
-    function closeFullscreenModal() {
-      document.getElementById("fullscreen-modal").classList.remove("open");
-      fsListing = null;
-    }
-
-    /* Public Seller Portfolio */
-    async function openPublicPortfolio(uid, username) {
-      const modal = document.getElementById("public-portfolio-modal");
-      document.getElementById("pub-pf-title").textContent = `@${username || "Seller"} Portfolio`;
-      document.getElementById("pub-pf-body").innerHTML = "Loading...";
-      modal.classList.add("open");
-
-      const resp = await fetch(apiUrl(`/api/listings/portfolio/${encodeURIComponent(uid)}`), {
-        cache: "no-store"
-      });
-      const data = await resp.json().catch(() => ({}));
-      const reviews = Array.isArray(data.reviews) ? data.reviews : [];
-      document.getElementById("pub-pf-body").innerHTML = `
-        <div class="copy-box">
-          <div><strong>Trust Score:</strong> ${data.trustScore ?? 20}/100</div>
-          <div class="muted">Completed Deals: ${reviews.length}</div>
-        </div>
-        ${reviews.length
-          ? reviews.map((r) => `<div class="review-row"><strong>${r.rating} ★</strong> — ${escapeHtml(r.comment || "Meetup completed")}</div>`).join("")
-          : `<p class="muted">No buyer reviews yet.</p>`}
-      `;
-    }
-
-    function closePublicPortfolio() {
-      document.getElementById("public-portfolio-modal").classList.remove("open");
-    }
-
-    /* Pi Chat & Review Modal */
+    // Chat & Rating Modal
     function openChatModal(item) {
       activeListingForModal = item;
-      document.getElementById("modal-seller-name").textContent = `@${item.sellerUsername || "Pioneer"}`;
-      document.getElementById("modal-seller-trust").textContent = `Trust Score: ${item.sellerTrustScore ?? 20}/100 • ${item.city || "Local"}`;
+      const seller = item.seller_username || item.sellerUsername || "Seller";
+      const trust = item.sellerTrustScore ?? item.seller_trust_score ?? 20;
+      document.getElementById("modal-seller-name").textContent = `@${seller}`;
+      document.getElementById("modal-seller-trust").textContent = `Trust Score: ${trust}/100`;
       document.getElementById("modal-message-preview").textContent =
-        `Hi @${item.sellerUsername || "Pioneer"}, I saw your SmallCart listing "${item.title}" (${Number(item.pricePi || 0)} Pi) in ${item.city || "town"}. Are you open to a public meetup?`;
+        `Hi @${seller}, I saw "${item.title}" (${item.price_pi ?? item.pricePi} Pi) on SmallCart. Are you available for a public meetup in ${item.city || "your area"}?`;
       document.getElementById("chat-modal").classList.add("open");
     }
 
@@ -1152,187 +1405,247 @@
     }
 
     function copySellerUsername() {
-      if (!activeListingForModal) return;
-      navigator.clipboard?.writeText(`@${activeListingForModal.sellerUsername || ""}`);
-      setStatus("Seller @username copied.");
+      const name = document.getElementById("modal-seller-name").textContent;
+      navigator.clipboard?.writeText(name);
+      setStatus(`Copied ${name}`);
     }
 
     function copyMeetupTemplate() {
       const txt = document.getElementById("modal-message-preview").textContent;
       navigator.clipboard?.writeText(txt);
-      setStatus("Intro message copied.");
+      setStatus("Copied meetup message.");
     }
 
     async function submitReview() {
-      if (!currentUser || !activeListingForModal) {
-        setStatus("Sign in with Pi to rate a seller.");
+      if (!currentAuth?.accessToken || !currentUser?.uid) {
+        setStatus("Please sign in with Pi first to rate a seller.");
         return;
       }
-      const rating = Number(document.getElementById("review-rating").value);
+      if (!activeListingForModal) return;
+
+      const sellerUid = activeListingForModal.seller_uid || activeListingForModal.sellerUid;
+      const rating = Number(document.getElementById("review-rating").value || 5);
       const comment = document.getElementById("review-note").value.trim();
-      const resp = await fetch(apiUrl("/api/listings/reviews"), {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sellerUid: activeListingForModal.sellerUid,
-          reviewerUid: currentUser.uid,
-          rating,
-          comment
-        })
-      });
-      if (resp.ok) {
-        closeModal();
-        await loadListings();
-        setStatus("Seller rating submitted.");
-      }
-    }
 
-    /* Portfolio & Payments */
-    async function loadMyPortfolio() {
-      const unauth = document.getElementById("portfolio-unauth");
-      const content = document.getElementById("portfolio-content");
-      if (!currentUser) {
-        unauth.style.display = "block";
-        content.style.display = "none";
-        return;
-      }
-      unauth.style.display = "none";
-      content.style.display = "block";
-
-      const resp = await fetch(apiUrl(`/api/listings/portfolio/${encodeURIComponent(currentUser.uid)}`), {
-        cache: "no-store"
-      });
-      const data = await resp.json().catch(() => ({}));
-      const summary = data.user || currentUser;
-
-      document.getElementById("pf-username").textContent = `@${summary.username || currentUser.username}`;
-      document.getElementById("pf-account-age").textContent = summary.createdAt
-        ? `Member since ${new Date(Number(summary.createdAt)).toLocaleDateString()}`
-        : "Active Pi Account";
-      document.getElementById("pf-plan-name").textContent = summary.planTier || "free_trial";
-      document.getElementById("pf-plan-expiry").textContent = summary.planExpiresAt
-        ? `Expires ${new Date(Number(summary.planExpiresAt)).toLocaleDateString()}`
-        : "Active";
-      document.getElementById("pf-slots-used").textContent = `${summary.activeCount ?? 0} / ${summary.maxActiveListings ?? 5}`;
-      document.getElementById("pf-slots-detail").textContent = `${summary.extraSlots ?? 0} extra slots`;
-      document.getElementById("pf-trust-score").textContent = `${summary.trustScore ?? 20} / 100`;
-      document.getElementById("pf-rating-avg").textContent = summary.ratingAvg ? `${summary.ratingAvg} ★ avg` : "No ratings yet";
-
-      const sellerReviews = Array.isArray(data.reviews) ? data.reviews : [];
-      const soldItems = Array.isArray(data.soldListings) ? data.soldListings : [];
-      const buyerReviews = Array.isArray(data.reviewsGiven) ? data.reviewsGiven : [];
-      const payments = Array.isArray(data.payments) ? data.payments : [];
-
-      document.getElementById("pf-deals-summary").textContent = `${soldItems.length} Sold / ${buyerReviews.length} Rated`;
-      document.getElementById("pf-seller-count").textContent = `${sellerReviews.length} reviews`;
-      document.getElementById("pf-buyer-count").textContent = `${buyerReviews.length} ratings given`;
-
-      const score = Number(summary.trustScore ?? 20);
-      document.getElementById("pf-trust-breakdown").innerHTML = `
-        <div class="muted">Overall Trust Score: ${score}/100</div>
-        <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, score))}%"></div></div>
-      `;
-
-      document.getElementById("pf-seller-reviews").innerHTML = sellerReviews.length
-        ? sellerReviews.map((r) => `<div class="review-row"><strong>${r.rating} ★</strong> — ${escapeHtml(r.comment || "")}</div>`).join("")
-        : `<p class="muted">No reviews received yet.</p>`;
-
-      document.getElementById("pf-sold-list").innerHTML = soldItems.length
-        ? soldItems.map((s) => `<div class="review-row"><strong>${escapeHtml(s.title)}</strong> — ${Number(s.pricePi || 0)} Pi</div>`).join("")
-        : `<p class="muted">No sold items recorded yet.</p>`;
-
-      document.getElementById("pf-buyer-reviews").innerHTML = buyerReviews.length
-        ? buyerReviews.map((r) => `<div class="review-row"><strong>${r.rating} ★</strong> — ${escapeHtml(r.comment || "")}</div>`).join("")
-        : `<p class="muted">No meetup ratings submitted yet.</p>`;
-
-      document.getElementById("pf-payments-list").innerHTML = payments.length
-        ? payments.map((p) => `<div class="review-row">${escapeHtml(p.purpose || "Pass")} — ${Number(p.amountPi || 0)} Pi (${escapeHtml(p.status || "completed")})</div>`).join("")
-        : `<p class="muted">No payments yet.</p>`;
-    }
-
-    async function buyPlan(purpose, amountPi, memo) {
-      if (!currentUser) {
-        setStatus("Sign in with Pi first.");
-        return;
-      }
-      if (!window.Pi || IS_SANDBOX) {
-        const resp = await fetch(apiUrl("/api/payments/sandbox-upgrade"), {
+      const btn = document.getElementById("submit-review-btn");
+      btn.disabled = true;
+      try {
+        const resp = await fetch(apiUrl("/api/reviews"), {
           method: "POST",
           cache: "no-store",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ uid: currentUser.uid, purpose, amountPi, slotsAdded: 0 })
+          body: JSON.stringify({
+            accessToken: currentAuth.accessToken,
+            listingId: activeListingForModal.id,
+            sellerUid,
+            seller_uid: sellerUid,
+            reviewerUid: currentUser.uid,
+            reviewer_uid: currentUser.uid,
+            buyerUid: currentUser.uid,
+            rating,
+            comment
+          })
         });
         const data = await resp.json().catch(() => ({}));
-        if (data.user) {
-          currentUser = data.user;
-          saveSessionCache(currentAuth, currentUser);
+        if (!resp.ok || data.ok === false) {
+          setStatus(data.error || `Rating failed (${resp.status})`);
+          return;
         }
-        applyUserBadgeUI();
-        loadMyPortfolio();
-        setStatus(data.message || "Plan updated.");
+        document.getElementById("review-note").value = "";
+        closeModal();
+        await refreshSmallCart(true);
+        setStatus("Seller rating saved.");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Public Seller Portfolio Modal
+    async function openPublicPortfolio(sellerUid, sellerName) {
+      if (!sellerUid) return;
+      document.getElementById("pub-pf-title").textContent = `@${sellerName} Portfolio`;
+      document.getElementById("pub-pf-body").innerHTML = "Loading...";
+      document.getElementById("public-portfolio-modal").classList.add("open");
+
+      const viewerParam = currentUser?.uid ? `?viewerUid=${encodeURIComponent(currentUser.uid)}` : "";
+      const resp = await fetch(apiUrl(`/api/listings/portfolio/${encodeURIComponent(sellerUid)}${viewerParam}`), { cache: "no-store" });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        document.getElementById("pub-pf-body").innerHTML = `<p class="muted">${escapeHtml(data.error || "Portfolio unavailable.")}</p>`;
         return;
       }
 
-      window.Pi.createPayment(
-        {
-          amount: amountPi,
-          memo,
-          metadata: { purpose, uid: currentUser.uid }
-        },
-        {
-          onReadyForServerApproval: async (paymentId) => {
-            await fetch(apiUrl("/api/payments/approve"), {
-              method: "POST",
-              cache: "no-store",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ paymentId, uid: currentUser.uid, purpose, amountPi })
-            });
-          },
-          onReadyForServerCompletion: async (paymentId, txid) => {
-            const resp = await fetch(apiUrl("/api/payments/complete"), {
-              method: "POST",
-              cache: "no-store",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ paymentId, txid, uid: currentUser.uid, purpose, amountPi })
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (data.user) {
-              currentUser = data.user;
-              saveSessionCache(currentAuth, currentUser);
-            }
-            applyUserBadgeUI();
-            loadMyPortfolio();
-            setStatus("Pi payment completed and plan activated!");
-          },
-          onCancel: () => setStatus("Payment cancelled."),
-          onError: (err) => setStatus(`Payment error: ${err?.message || err}`)
-        }
+      const u = data.user || {};
+      const reviews = Array.isArray(data.sellerReviews) ? data.sellerReviews : [];
+      document.getElementById("pub-pf-body").innerHTML = `
+        <div class="copy-box">
+          <div><strong>@${escapeHtml(u.username || sellerName)}</strong> • Trust <strong>${u.trustScore ?? 20}/100</strong> ${u.ratingAvg != null ? `• ${u.ratingAvg} ★` : ""}</div>
+          <div class="muted" style="margin-top:4px;">Active: ${data.activeCount ?? 0} • Sold: ${data.soldCount ?? 0} • Deals: ${u.dealsCount ?? 0}</div>
+          <div class="muted" style="margin-top:4px;">Listing Views: ${u.totalListingViews ?? 0} • Portfolio Views: ${u.portfolioViews ?? 0}</div>
+        </div>
+        <strong style="font-size:13px;">Reviews Received (${reviews.length})</strong>
+        <div style="margin-top:8px;">
+          ${reviews.length ? reviews.map((r) => `
+            <div class="review-row">
+              <strong>${r.rating} ★</strong> <span class="muted">by @${escapeHtml(r.reviewer_username || r.reviewerUid || "Pioneer")}</span>
+              ${r.comment ? `<div class="muted" style="margin-top:4px;">${escapeHtml(r.comment)}</div>` : ""}
+            </div>
+          `).join("") : `<p class="muted">No reviews yet.</p>`}
+        </div>
+      `;
+    }
+
+    function closePublicPortfolio() {
+      document.getElementById("public-portfolio-modal").classList.remove("open");
+    }
+
+    // Portfolio Tab
+    async function loadMyPortfolio() {
+      if (!currentUser?.uid) {
+        document.getElementById("portfolio-unauth").style.display = "block";
+        document.getElementById("portfolio-content").style.display = "none";
+        return;
+      }
+      document.getElementById("portfolio-unauth").style.display = "none";
+      document.getElementById("portfolio-content").style.display = "block";
+
+      const resp = await fetch(
+        apiUrl(`/api/listings/portfolio/${encodeURIComponent(currentUser.uid)}?viewerUid=${encodeURIComponent(currentUser.uid)}`),
+        { cache: "no-store" }
       );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) return;
+
+      myPortfolioCache = data;
+      const u = data.user || currentUser;
+      const soldListings = Array.isArray(data.soldListings)
+        ? data.soldListings
+        : allListingsCache.filter((l) => (l.seller_uid || l.sellerUid) === currentUser.uid && String(l.status || "").toLowerCase() === "sold");
+
+      const sellerReviews = Array.isArray(data.sellerReviews) ? data.sellerReviews : [];
+      const buyerReviews = Array.isArray(data.buyerReviews) ? data.buyerReviews : [];
+      const payments = Array.isArray(data.payments) ? data.payments : [];
+      const soldCount = Math.max(soldListings.length, Number(data.soldCount ?? u.soldCount ?? 0));
+
+      document.getElementById("pf-username").textContent = `@${u.username || currentUser.username}`;
+      document.getElementById("pf-account-age").textContent = u.createdAt
+        ? `Member since ${new Date(Number(u.createdAt)).toLocaleDateString()}`
+        : "Active Pioneer";
+      document.getElementById("pf-plan-name").textContent = u.planTier || "free_trial";
+      document.getElementById("pf-plan-expiry").textContent = u.planExpiresAt
+        ? `Expires ${new Date(Number(u.planExpiresAt)).toLocaleDateString()}`
+        : "—";
+      document.getElementById("pf-slots-used").textContent = `${data.activeCount ?? 0} / ${data.maxSlots ?? 5}`;
+      document.getElementById("pf-slots-detail").textContent = `Extra slots: ${u.extraSlots ?? 0}`;
+      document.getElementById("pf-trust-score").textContent = `${u.trustScore ?? 20} / 100`;
+      document.getElementById("pf-rating-avg").textContent = sellerReviews.length
+        ? `${(sellerReviews.reduce((s, r) => s + Number(r.rating || 0), 0) / sellerReviews.length).toFixed(1)} ★ avg`
+        : "No ratings yet";
+      document.getElementById("pf-deals-summary").textContent = `${soldCount} Sold / ${buyerReviews.length} Rated`;
+      document.getElementById("pf-views-summary").textContent =
+        `${u.totalListingViews ?? 0} Listing Views • ${u.portfolioViews ?? 0} Portfolio Views`;
+
+      const score = Number(u.trustScore ?? 20);
+      document.getElementById("pf-trust-breakdown").innerHTML = `
+        <div class="muted">Overall Trust Score: <strong>${score}/100</strong></div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, score))}%;"></div></div>
+      `;
+
+      document.getElementById("pf-seller-count").textContent = `${sellerReviews.length} reviews`;
+      document.getElementById("pf-seller-reviews").innerHTML = sellerReviews.length
+        ? sellerReviews.map((r) => `
+            <div class="review-row">
+              <strong>${r.rating} ★</strong> <span class="muted">from @${escapeHtml(r.reviewer_username || r.reviewerUid || "Pioneer")}</span>
+              ${r.comment ? `<div class="muted" style="margin-top:4px;">${escapeHtml(r.comment)}</div>` : ""}
+            </div>
+          `).join("")
+        : `<p class="muted">No seller reviews received yet.</p>`;
+
+      document.getElementById("pf-sold-list").innerHTML = soldListings.length
+        ? soldListings.map((item) => buildListingCardHtml(item, { showRemoveOnly: true })).join("")
+        : `<p class="muted">No sold listing cards currently stored (lifetime sold count: ${soldCount}).</p>`;
+
+      document.getElementById("pf-buyer-count").textContent = `${buyerReviews.length} ratings given`;
+      document.getElementById("pf-buyer-reviews").innerHTML = buyerReviews.length
+        ? buyerReviews.map((r) => `
+            <div class="review-row">
+              <strong>${r.rating} ★</strong> <span class="muted">for seller ${escapeHtml(r.seller_username || r.sellerUid)}</span>
+              ${r.comment ? `<div class="muted" style="margin-top:4px;">${escapeHtml(r.comment)}</div>` : ""}
+            </div>
+          `).join("")
+        : `<p class="muted">You haven't rated any sellers yet.</p>`;
+
+      document.getElementById("pf-payments-list").innerHTML = payments.length
+        ? payments.map((p) => `
+            <div class="review-row">
+              <strong>${escapeHtml(p.purpose || "Payment")}</strong> • ${Number(p.amount_pi ?? p.amountPi ?? 0)} Pi • ${escapeHtml(p.status || "")}
+            </div>
+          `).join("")
+        : `<p class="muted">No payments recorded yet.</p>`;
+    }
+
+    async function buyPlan(planTier, amountPi, memo) {
+      if (!window.Pi || !currentAuth?.accessToken) {
+        setStatus("Sign in with Pi first.");
+        return;
+      }
+      await window.Pi.createPayment({
+        amount: amountPi,
+        memo,
+        metadata: { planTier }
+      }, {
+        onReadyForServerApproval: async (paymentId) => {
+          await fetch(apiUrl("/api/payments/approve"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ paymentId, accessToken: currentAuth.accessToken, planTier })
+          });
+        },
+        onReadyForServerCompletion: async (paymentId, txid) => {
+          await fetch(apiUrl("/api/payments/complete"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ paymentId, txid, accessToken: currentAuth.accessToken, planTier })
+          });
+          await refreshSmallCart(true);
+          setStatus("Subscription pass activated.");
+        },
+        onCancel: () => setStatus("Payment cancelled."),
+        onError: (err) => setStatus(`Payment error: ${err?.message || err}`)
+      });
     }
 
     async function buyExtraSlots() {
-      const qty = Math.max(1, Number(document.getElementById("extra-qty").value || 1));
-      const totalPi = Number((qty * 0.05).toFixed(4));
-      await buyPlan("extra_slots", totalPi, `SmallCart +${qty} Listing Slot(s)`);
+      const qty = Math.max(1, Math.min(100, Number(document.getElementById("extra-qty").value || 1)));
+      const amountPi = Number((qty * 0.05).toFixed(2));
+      await buyPlan("extra_slots", amountPi, `SmallCart +${qty} Listing Slot(s)`);
     }
 
-    window.addEventListener("storage", (event) => {
-      if (event.key === SMALLCART_AUTH_KEY || event.key === SMALLCART_USER_KEY) {
-        loadSessionCache();
+    async function refreshSmallCart(silent = false) {
+      const btn = document.getElementById("globalRefreshBtn");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "↻ Refreshing...";
+      }
+      try {
+        await loadListings();
+        if (currentUser?.uid) {
+          await loadMyPortfolio();
+        }
         applyUserBadgeUI();
-        renderMyListings();
-        if (document.getElementById("tab-portfolio").classList.contains("active")) {
-          loadMyPortfolio();
+        if (!silent) setStatus("Refreshed from SmallCart.");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "↻ Refresh";
         }
       }
-    });
+    }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      loadSessionCache();
-      applyUserBadgeUI();
-      loadListings();
-    });
+    loadSessionCache();
+    applyUserBadgeUI();
+    renderFormPreviews();
+    refreshSmallCart(true);
   </script>
 </body>
 </html>

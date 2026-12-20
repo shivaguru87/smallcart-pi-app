@@ -44,8 +44,17 @@ async function initDb() {
         plan_tier TEXT NOT NULL DEFAULT 'free_trial',
         plan_expires_at BIGINT NOT NULL DEFAULT 0,
         extra_slots INT NOT NULL DEFAULT 0,
+        sold_count INT NOT NULL DEFAULT 0,
+        deals_count INT NOT NULL DEFAULT 0,
+        total_listing_views INT NOT NULL DEFAULT 0,
+        portfolio_views INT NOT NULL DEFAULT 0,
         created_at BIGINT NOT NULL
       );
+
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS sold_count INT NOT NULL DEFAULT 0;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS deals_count INT NOT NULL DEFAULT 0;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS total_listing_views INT NOT NULL DEFAULT 0;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS portfolio_views INT NOT NULL DEFAULT 0;
 
       CREATE TABLE IF NOT EXISTS listings (
         id TEXT PRIMARY KEY,
@@ -58,8 +67,11 @@ async function initDb() {
         description TEXT NOT NULL,
         images JSONB NOT NULL DEFAULT '[]'::jsonb,
         status TEXT NOT NULL DEFAULT 'active',
+        views INT NOT NULL DEFAULT 0,
         created_at BIGINT NOT NULL
       );
+
+      ALTER TABLE listings ADD COLUMN IF NOT EXISTS views INT NOT NULL DEFAULT 0;
 
       CREATE TABLE IF NOT EXISTS reviews (
         id TEXT PRIMARY KEY,
@@ -111,6 +123,10 @@ async function loadDbFromPg() {
       planTier: row.plan_tier,
       planExpiresAt: Number(row.plan_expires_at || 0),
       extraSlots: Number(row.extra_slots || 0),
+      soldCount: Number(row.sold_count || 0),
+      dealsCount: Number(row.deals_count || 0),
+      totalListingViews: Number(row.total_listing_views || 0),
+      portfolioViews: Number(row.portfolio_views || 0),
       createdAt: Number(row.created_at || Date.now())
     };
   }
@@ -128,6 +144,7 @@ async function loadDbFromPg() {
       description: r.description,
       images: Array.isArray(r.images) ? r.images : [],
       status: r.status,
+      views: Number(r.views || 0),
       createdAt: Number(r.created_at || Date.now())
     })),
     reviews: reviewsRes.rows.map((r) => ({
@@ -163,19 +180,30 @@ async function saveDbToPg(db) {
 
     for (const user of Object.values(db.users || {})) {
       await client.query(
-        `INSERT INTO users (uid, username, plan_tier, plan_expires_at, extra_slots, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO users (
+           uid, username, plan_tier, plan_expires_at, extra_slots,
+           sold_count, deals_count, total_listing_views, portfolio_views, created_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (uid) DO UPDATE SET
            username = EXCLUDED.username,
            plan_tier = EXCLUDED.plan_tier,
            plan_expires_at = EXCLUDED.plan_expires_at,
-           extra_slots = EXCLUDED.extra_slots`,
+           extra_slots = EXCLUDED.extra_slots,
+           sold_count = GREATEST(users.sold_count, EXCLUDED.sold_count),
+           deals_count = GREATEST(users.deals_count, EXCLUDED.deals_count),
+           total_listing_views = GREATEST(users.total_listing_views, EXCLUDED.total_listing_views),
+           portfolio_views = GREATEST(users.portfolio_views, EXCLUDED.portfolio_views)`,
         [
           user.uid,
           user.username,
           user.planTier || "free_trial",
           Number(user.planExpiresAt || 0),
           Number(user.extraSlots || 0),
+          Number(user.soldCount || 0),
+          Number(user.dealsCount || 0),
+          Number(user.totalListingViews || 0),
+          Number(user.portfolioViews || 0),
           Number(user.createdAt || Date.now())
         ]
       );
@@ -184,9 +212,9 @@ async function saveDbToPg(db) {
     for (const item of db.listings || []) {
       await client.query(
         `INSERT INTO listings (
-           id, seller_uid, seller_username, title, price_pi, category, city, description, images, status, created_at
+           id, seller_uid, seller_username, title, price_pi, category, city, description, images, status, views, created_at
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)
          ON CONFLICT (id) DO UPDATE SET
            title = EXCLUDED.title,
            price_pi = EXCLUDED.price_pi,
@@ -194,7 +222,8 @@ async function saveDbToPg(db) {
            city = EXCLUDED.city,
            description = EXCLUDED.description,
            images = EXCLUDED.images,
-           status = EXCLUDED.status`,
+           status = EXCLUDED.status,
+           views = GREATEST(listings.views, EXCLUDED.views)`,
         [
           item.id,
           item.sellerUid,
@@ -206,20 +235,11 @@ async function saveDbToPg(db) {
           item.description || "",
           JSON.stringify(Array.isArray(item.images) ? item.images : []),
           item.status || "active",
+          Number(item.views || 0),
           Number(item.createdAt || Date.now())
         ]
       );
     }
-	    const listingIds = (db.listings || []).map((item) => item.id).filter(Boolean);
-    if (listingIds.length > 0) {
-      await client.query(
-        "DELETE FROM listings WHERE id <> ALL($1::text[])",
-        [listingIds]
-      );
-    } else {
-      await client.query("DELETE FROM listings");
-    }
-
 
     for (const rev of db.reviews || []) {
       await client.query(
@@ -278,6 +298,11 @@ function saveDb(db) {
   });
 }
 
+async function saveDbAsync(db) {
+  memoryCache = db;
+  await saveDbToPg(db);
+}
+
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(PUBLIC_DIR));
 
@@ -308,11 +333,11 @@ function computeTrustScore(user, db) {
   score += Math.min(15, Math.floor(ageDays / 2));
 
   const userReviews = db.reviews.filter((r) => r.sellerUid === user.uid);
-  const completedCount = userReviews.length;
+  const completedCount = Math.max(userReviews.length, Number(user.dealsCount || 0));
   score += Math.min(30, completedCount * 5);
 
-  if (completedCount > 0) {
-    const avg = userReviews.reduce((s, r) => s + Number(r.rating || 5), 0) / completedCount;
+  if (userReviews.length > 0) {
+    const avg = userReviews.reduce((s, r) => s + Number(r.rating || 5), 0) / userReviews.length;
     score += Math.round((avg / 5) * 20);
   }
 
@@ -357,8 +382,12 @@ function getUserSummary(user, db) {
     maxActiveListings,
     activeCount,
     remainingSlots: Math.max(0, maxActiveListings - activeCount),
+    soldCount: Number(user.soldCount || 0),
+    dealsCount: Number(user.dealsCount || 0),
+    totalListingViews: Number(user.totalListingViews || 0),
+    portfolioViews: Number(user.portfolioViews || 0),
     trustScore: computeTrustScore(user, db),
-    completedDeals: userReviews.length,
+    completedDeals: Math.max(userReviews.length, Number(user.dealsCount || 0)),
     ratingAvg
   };
 }
@@ -402,6 +431,211 @@ async function piPlatformRequest(endpointPath, method = "POST", body = null) {
   return json;
 }
 
+// Search both registered SmallCart accounts and unregistered Pioneer usernames
+app.get("/api/users/search", (req, res) => {
+  try {
+    const rawQuery = String(req.query?.q || "").trim().replace(/^@/, "");
+    const db = loadDb();
+    const allUsers = Object.values(db.users || {});
+
+    if (!rawQuery) {
+      const recent = allUsers
+        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+        .slice(0, 20)
+        .map((u) => ({
+          ...getUserSummary(u, db),
+          registered: true
+        }));
+      return res.json({ ok: true, query: "", results: recent });
+    }
+
+    const qLower = rawQuery.toLowerCase();
+    const registeredMatches = allUsers
+      .filter((u) => String(u.username || "").toLowerCase().includes(qLower))
+      .map((u) => ({
+        ...getUserSummary(u, db),
+        registered: true
+      }));
+
+    const hasExactRegistered = registeredMatches.some(
+      (u) => String(u.username || "").toLowerCase() === qLower
+    );
+
+    const results = [...registeredMatches];
+    if (!hasExactRegistered) {
+      results.push({
+        uid: null,
+        username: rawQuery,
+        registered: false,
+        planTier: "unregistered",
+        planActive: false,
+        activeCount: 0,
+        soldCount: 0,
+        dealsCount: 0,
+        totalListingViews: 0,
+        portfolioViews: 0,
+        trustScore: null,
+        ratingAvg: null,
+        message: "This Pioneer username has not created a SmallCart account yet."
+      });
+    }
+
+    return res.json({ ok: true, query: rawQuery, results });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Additive routes for viewer counts, photo edits, sold history, permanent card removal, and portfolio stats
+app.post("/api/listings/:id/view", async (req, res) => {
+  try {
+    const db = loadDb();
+    const item = db.listings.find((l) => l.id === req.params.id);
+    if (!item) return res.status(404).json({ ok: false, error: "Listing not found" });
+
+    item.views = Number(item.views || 0) + 1;
+    const seller = db.users[item.sellerUid];
+    if (seller) {
+      seller.totalListingViews = Number(seller.totalListingViews || 0) + 1;
+    }
+
+    if (pool) {
+      await pool.query(
+        "UPDATE listings SET views = COALESCE(views, 0) + 1 WHERE id = $1",
+        [req.params.id]
+      );
+      await pool.query(
+        "UPDATE users SET total_listing_views = COALESCE(total_listing_views, 0) + 1 WHERE uid = $1",
+        [item.sellerUid]
+      );
+    }
+
+    return res.json({ ok: true, views: item.views });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch("/api/listings/:id", async (req, res) => {
+  try {
+    const db = loadDb();
+    const item = db.listings.find((l) => l.id === req.params.id);
+    if (!item) return res.status(404).json({ ok: false, error: "Listing not found" });
+
+    const b = req.body || {};
+    if (b.uid && item.sellerUid !== b.uid) {
+      return res.status(403).json({ ok: false, error: "Not your listing" });
+    }
+
+    if (typeof b.title === "string" && b.title.trim()) item.title = b.title.trim();
+    if (b.price_pi !== undefined || b.pricePi !== undefined) {
+      item.pricePi = Number(b.price_pi ?? b.pricePi ?? item.pricePi);
+    }
+    if (typeof b.category === "string") item.category = b.category;
+    if (typeof b.city === "string") item.city = b.city;
+    if (typeof b.description === "string") item.description = b.description;
+    if (typeof b.status === "string") item.status = b.status;
+    if (Array.isArray(b.images)) item.images = b.images.slice(0, 5);
+
+    await saveDbAsync(db);
+    return res.json({ ok: true, listing: item });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/listings/:id/sold", async (req, res) => {
+  try {
+    const db = loadDb();
+    const item = db.listings.find((l) => l.id === req.params.id);
+    if (!item) return res.status(404).json({ ok: false, error: "Listing not found" });
+
+    if (req.body?.uid && item.sellerUid !== req.body.uid) {
+      return res.status(403).json({ ok: false, error: "Not your listing" });
+    }
+
+    if (item.status !== "sold") {
+      item.status = "sold";
+      const seller = db.users[item.sellerUid];
+      if (seller) {
+        seller.soldCount = Number(seller.soldCount || 0) + 1;
+        seller.dealsCount = Number(seller.dealsCount || 0) + 1;
+      }
+      await saveDbAsync(db);
+    }
+
+    return res.json({ ok: true, listing: item });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete("/api/listings/:id", async (req, res) => {
+  try {
+    const db = loadDb();
+    const idx = db.listings.findIndex((l) => l.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ ok: false, error: "Listing not found" });
+
+    const uid = req.body?.uid || req.query?.uid;
+    if (uid && db.listings[idx].sellerUid !== uid) {
+      return res.status(403).json({ ok: false, error: "Not your listing" });
+    }
+
+    // Permanently deletes only the listing card (and its photos/metadata).
+    // Seller sold_count, deals_count, total_listing_views, portfolio_views, reviews, and payments stay intact.
+    db.listings.splice(idx, 1);
+    memoryCache = db;
+    if (pool) {
+      await pool.query("DELETE FROM listings WHERE id = $1", [req.params.id]);
+    }
+    return res.json({ ok: true, deletedId: req.params.id });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get("/api/listings/portfolio/:uid", async (req, res) => {
+  try {
+    const db = loadDb();
+    const targetUid = req.params.uid;
+    const user = db.users[targetUid];
+    if (!user) return res.status(404).json({ ok: false, error: "User not found" });
+
+    const viewerUid = req.query?.viewerUid || "";
+    if (!viewerUid || viewerUid !== targetUid) {
+      user.portfolioViews = Number(user.portfolioViews || 0) + 1;
+      if (pool) {
+        await pool.query(
+          "UPDATE users SET portfolio_views = COALESCE(portfolio_views, 0) + 1 WHERE uid = $1",
+          [targetUid]
+        );
+      }
+    }
+
+    const summary = getUserSummary(user, db);
+    const soldListings = db.listings.filter(
+      (l) => l.sellerUid === targetUid && String(l.status || "").toLowerCase() === "sold"
+    );
+    const sellerReviews = db.reviews.filter((r) => r.sellerUid === targetUid);
+    const buyerReviews = db.reviews.filter((r) => r.reviewerUid === targetUid);
+    const payments = db.payments.filter((p) => p.uid === targetUid);
+
+    return res.json({
+      ok: true,
+      user: summary,
+      activeCount: summary.activeCount,
+      maxSlots: summary.maxActiveListings,
+      soldCount: Math.max(soldListings.length, summary.soldCount),
+      soldListings,
+      sellerReviews,
+      buyerReviews,
+      payments
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 const sharedHelpers = {
   DAY_MS,
   SLOT_PRICE_PI,
@@ -409,6 +643,7 @@ const sharedHelpers = {
   initDb,
   loadDb,
   saveDb,
+  saveDbAsync,
   loadDbFromPg,
   saveDbToPg,
   getUserSummary,
