@@ -501,7 +501,7 @@
     </div>
   </div>
 
-  <script>
+      <script>
     const IS_SANDBOX = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
     window.Pi?.init({ version: "2.0", sandbox: IS_SANDBOX });
 
@@ -509,8 +509,8 @@
       document.getElementById("localhost-test-bar").style.display = "block";
     }
 
-    const SESSION_STORAGE_KEY = "smallcart_auth_v1";
-    const USER_STORAGE_KEY = "smallcart_user_v1";
+    const SMALLCART_AUTH_KEY = "smallcart_auth_cache_v1";
+    const SMALLCART_USER_KEY = "smallcart_user_cache_v1";
 
     let currentAuth = null;
     let currentUser = null;
@@ -529,64 +529,48 @@
     let dragStartX = 0;
     let dragStartY = 0;
 
-    function persistSession(auth, user) {
+    function saveSessionCache(auth, user) {
       try {
-        if (auth) localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(auth));
-        else localStorage.removeItem(SESSION_STORAGE_KEY);
-        if (user) localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-        else localStorage.removeItem(USER_STORAGE_KEY);
+        if (auth) localStorage.setItem(SMALLCART_AUTH_KEY, JSON.stringify(auth));
+        if (user) localStorage.setItem(SMALLCART_USER_KEY, JSON.stringify(user));
       } catch (_) {}
     }
 
-    function restoreSession() {
+    function clearSessionCache() {
       try {
-        const rawAuth = localStorage.getItem(SESSION_STORAGE_KEY);
-        const rawUser = localStorage.getItem(USER_STORAGE_KEY);
-        if (rawAuth) currentAuth = JSON.parse(rawAuth);
-        if (rawUser) currentUser = JSON.parse(rawUser);
+        localStorage.removeItem(SMALLCART_AUTH_KEY);
+        localStorage.removeItem(SMALLCART_USER_KEY);
       } catch (_) {}
     }
 
-    function getAuthToken() {
-      return currentAuth?.accessToken || currentAuth?.token || "";
+    function loadSessionCache() {
+      try {
+        const auth = JSON.parse(localStorage.getItem(SMALLCART_AUTH_KEY) || "null");
+        const user = JSON.parse(localStorage.getItem(SMALLCART_USER_KEY) || "null");
+        if (auth) currentAuth = auth;
+        if (user) currentUser = user;
+      } catch (_) {}
     }
 
-    function buildHeaders(extra = {}) {
-      const headers = { ...extra };
-      const token = getAuthToken();
-      if (token && !headers.Authorization) {
-        headers.Authorization = `Bearer ${token}`;
+    function applyUserBadgeUI() {
+      const badge = document.getElementById("user-badge");
+      if (!badge) return;
+      if (currentUser && currentUser.username) {
+        badge.textContent = `@${currentUser.username} (Trust ${currentUser.trustScore ?? 20}/100)`;
+        badge.style.color = "#4ade80";
+      } else {
+        badge.textContent = "Not signed in";
+        badge.style.color = "#94a3b8";
       }
-      return headers;
     }
 
-    async function apiFetch(url, options = {}) {
-      const sep = url.includes("?") ? "&" : "?";
-      const cacheBustedUrl = `${url}${sep}_ts=${Date.now()}`;
-      const res = await fetch(cacheBustedUrl, {
-        ...options,
-        cache: "no-store",
-        headers: buildHeaders(options.headers || {})
-      });
-      return res;
+    function apiUrl(path) {
+      const sep = path.includes("?") ? "&" : "?";
+      return `${path}${sep}_ts=${Date.now()}`;
     }
 
     function setStatus(msg) {
       document.getElementById("status-msg").textContent = msg;
-    }
-
-    function updateUserBadge() {
-      const badge = document.getElementById("user-badge");
-      const btn = document.getElementById("login-btn");
-      if (currentUser && currentUser.username) {
-        badge.textContent = `@${currentUser.username} (Trust ${currentUser.trustScore ?? 20}/100)`;
-        badge.style.color = "#4ade80";
-        btn.textContent = "Refresh Pi Session";
-      } else {
-        badge.textContent = "Not signed in";
-        badge.style.color = "#94a3b8";
-        btn.textContent = "Sign in with Pi";
-      }
     }
 
     function switchTab(tabName) {
@@ -647,35 +631,11 @@
     async function handleThumbSelect(event) {
       const files = Array.from(event.target.files || []).slice(0, 5);
       if (files.length === 0) return;
-      setStatus("Resizing photos for fast upload...");
+      setStatus("Resizing photos...");
       const compressed = await Promise.all(files.map(compressImageFile));
       selectedImages = compressed.filter(Boolean);
       renderFormPreviews();
-      setStatus(`Ready with ${selectedImages.length} compressed photo(s).`);
-    }
-
-    async function syncSessionWithBackend(authPayload) {
-      const resp = await apiFetch("/api/auth/pi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(authPayload || {})
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        throw new Error(data.error || "Sign-in failed");
-      }
-      currentAuth = {
-        ...(authPayload || {}),
-        accessToken: authPayload?.accessToken || data.accessToken || currentAuth?.accessToken || ""
-      };
-      currentUser = data.user || currentUser;
-      persistSession(currentAuth, currentUser);
-      updateUserBadge();
-      renderMyListings();
-      if (document.getElementById("tab-portfolio").classList.contains("active")) {
-        loadMyPortfolio();
-      }
-      return data;
+      setStatus(`Ready with ${selectedImages.length} photo(s).`);
     }
 
     async function loginWithPi() {
@@ -687,70 +647,110 @@
         setStatus("Authenticating with Pi Network...");
         const scopes = ["username", "payments"];
         const auth = await window.Pi.authenticate(scopes, (incompletePayment) => {
-          console.log("Incomplete Pi payment found:", incompletePayment);
+          console.log("Incomplete payment:", incompletePayment);
         });
-        const data = await syncSessionWithBackend({
-          accessToken: auth.accessToken,
-          user: auth.user
+
+                const resp = await fetch(apiUrl("/api/auth/login"), {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken: auth.accessToken })
         });
-        setStatus(`Signed in as @${data.user?.username || auth.user?.username || "Pioneer"}.`);
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.error || `Login failed (${resp.status})`);
+        }
+
+        currentAuth = auth;
+        currentUser = data.user || auth.user;
+        saveSessionCache(currentAuth, currentUser);
+        applyUserBadgeUI();
+        renderMyListings();
+        if (document.getElementById("tab-portfolio").classList.contains("active")) {
+          loadMyPortfolio();
+        }
+        setStatus(`Signed in as @${currentUser.username}.`);
       } catch (err) {
-        setStatus(`Pi sign-in error: ${err.message}`);
+        setStatus(`Pi sign-in error: ${err?.message || err}`);
       }
     }
 
     async function loginAsTestUser() {
-      const name = document.getElementById("test-user-select").value || "TestSeller";
-      try {
-        const data = await syncSessionWithBackend({
-          accessToken: `test_token_${name}`,
-          user: { uid: `test_uid_${name.toLowerCase()}`, username: name }
-        });
-        setStatus(`Sandbox signed in as @${data.user?.username || name}.`);
-      } catch (err) {
-        setStatus(err.message);
+      const username = document.getElementById("test-user-select").value || "TestSeller";
+      const accessToken = `test_token_${username}`;
+      const resp = await fetch(apiUrl("/api/auth/login"), {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken, testUsername: username })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        setStatus(data.error || "Sandbox sign-in failed.");
+        return;
       }
+      currentAuth = { accessToken, user: data.user };
+      currentUser = data.user;
+      saveSessionCache(currentAuth, currentUser);
+      applyUserBadgeUI();
+      renderMyListings();
+      setStatus(`Signed in as @${currentUser.username}.`);
     }
 
     async function runTestAction(action) {
-      if (!currentUser) {
-        setStatus("Sign in first.");
+        if (!currentAuth?.accessToken) {
+        setStatus("Sign in with Test Pioneer first.");
         return;
       }
-      const resp = await apiFetch("/api/auth/test-action", {
+      const resp = await fetch(apiUrl("/api/auth/test-action"), {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid: currentUser.uid, action })
+        body: JSON.stringify({ accessToken: currentAuth.accessToken, action })
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setStatus(data.error || "Test action failed");
+      if (!resp.ok || !data.ok) {
+        setStatus(data.error || "Test action failed.");
         return;
       }
       if (data.user) {
         currentUser = data.user;
-        persistSession(currentAuth, currentUser);
+        saveSessionCache(currentAuth, currentUser);
       }
-      updateUserBadge();
+      applyUserBadgeUI();
       renderMyListings();
       loadMyPortfolio();
-      setStatus(data.message || "Sandbox state updated.");
-    }
-
-    async function loadListings() {
-      const q = encodeURIComponent(document.getElementById("search-input").value.trim());
-      const category = encodeURIComponent(document.getElementById("filter-category").value);
-      const resp = await apiFetch(`/api/listings?q=${q}&category=${category}`);
-      const data = await resp.json().catch(() => ({ listings: [] }));
-      allActiveListings = Array.isArray(data.listings) ? data.listings : [];
-      renderListingsGrid(allActiveListings);
-      renderMyListings();
+      setStatus("Updated.");
     }
 
     function getListingImages(item) {
       if (Array.isArray(item.images) && item.images.length > 0) return item.images;
       if (item.thumbnailDataUrl) return [item.thumbnailDataUrl];
       return [];
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    }
+
+    async function loadListings() {
+      const q = encodeURIComponent(document.getElementById("search-input").value.trim());
+      const category = encodeURIComponent(document.getElementById("filter-category").value);
+      const resp = await fetch(apiUrl(`/api/listings?q=${q}&category=${category}`), {
+        cache: "no-store"
+      });
+      const data = await resp.json().catch(() => ({ listings: [] }));
+      allActiveListings = Array.isArray(data.listings) ? data.listings : [];
+      renderListingsGrid(allActiveListings);
+      renderMyListings();
     }
 
     function renderListingsGrid(list) {
@@ -830,67 +830,6 @@
       if (found) startEditListing(found);
     }
 
-    async function submitListingForm() {
-      if (!currentUser) {
-        setStatus("Please sign in with Pi first.");
-        return;
-      }
-      const payload = {
-        sellerUid: currentUser.uid,
-        sellerUsername: currentUser.username,
-        title: document.getElementById("title-input").value.trim(),
-        pricePi: Number(document.getElementById("price-input").value),
-        category: document.getElementById("category-input").value,
-        city: document.getElementById("city-input").value.trim(),
-        description: document.getElementById("desc-input").value.trim(),
-        images: selectedImages,
-        thumbnailDataUrl: selectedImages[0] || ""
-      };
-      if (!payload.title || !payload.city) {
-        setStatus("Enter both an item name and city/meetup area.");
-        return;
-      }
-
-      const url = editingListingId ? `/api/listings/${encodeURIComponent(editingListingId)}` : "/api/listings";
-      const method = editingListingId ? "PUT" : "POST";
-      const resp = await apiFetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setStatus(data.error || "Could not save listing.");
-        return;
-      }
-      if (data.user) {
-        currentUser = data.user;
-        persistSession(currentAuth, currentUser);
-        updateUserBadge();
-      }
-      cancelEdit();
-      await loadListings();
-      setStatus(editingListingId ? "Listing updated." : "Listing published to SmallCart.");
-    }
-
-    async function markSold(id) {
-      const resp = await apiFetch(`/api/listings/${encodeURIComponent(id)}/sold`, { method: "POST" });
-      if (resp.ok) {
-        await loadListings();
-        closeFullscreenModal();
-        setStatus("Listing marked as sold.");
-      }
-    }
-
-    async function deleteListing(id) {
-      const resp = await apiFetch(`/api/listings/${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (resp.ok) {
-        await loadListings();
-        closeFullscreenModal();
-        setStatus("Listing removed.");
-      }
-    }
-
     function startEditListing(item) {
       closeFullscreenModal();
       switchTab("listings");
@@ -922,6 +861,76 @@
       document.getElementById("city-input").value = "";
       document.getElementById("desc-input").value = "";
       clearThumbnail();
+    }
+
+    async function submitListingForm() {
+      if (!currentUser) {
+        setStatus("Please sign in with Pi first.");
+        return;
+      }
+      const payload = {
+        sellerUid: currentUser.uid,
+        sellerUsername: currentUser.username,
+        title: document.getElementById("title-input").value.trim(),
+        pricePi: Number(document.getElementById("price-input").value),
+        category: document.getElementById("category-input").value,
+        city: document.getElementById("city-input").value.trim(),
+        description: document.getElementById("desc-input").value.trim(),
+        images: selectedImages,
+        thumbnailDataUrl: selectedImages[0] || ""
+      };
+      if (!payload.title || !payload.city) {
+        setStatus("Enter both an item name and city/meetup area.");
+        return;
+      }
+
+      const isEdit = Boolean(editingListingId);
+      const url = isEdit ? `/api/listings/${encodeURIComponent(editingListingId)}` : "/api/listings";
+      const method = isEdit ? "PUT" : "POST";
+
+      const resp = await fetch(apiUrl(url), {
+        method,
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setStatus(data.error || "Could not save listing.");
+        return;
+      }
+      if (data.user) {
+        currentUser = data.user;
+        saveSessionCache(currentAuth, currentUser);
+        applyUserBadgeUI();
+      }
+      cancelEdit();
+      await loadListings();
+      setStatus(isEdit ? "Listing updated." : "Listing published to SmallCart.");
+    }
+
+    async function markSold(id) {
+      const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(id)}/sold`), {
+        method: "POST",
+        cache: "no-store"
+      });
+      if (resp.ok) {
+        await loadListings();
+        closeFullscreenModal();
+        setStatus("Listing marked as sold.");
+      }
+    }
+
+    async function deleteListing(id) {
+      const resp = await fetch(apiUrl(`/api/listings/${encodeURIComponent(id)}`), {
+        method: "DELETE",
+        cache: "no-store"
+      });
+      if (resp.ok) {
+        await loadListings();
+        closeFullscreenModal();
+        setStatus("Listing removed.");
+      }
     }
 
     /* Fullscreen Listing Detail + Slideshow + Zoom + Download */
@@ -1089,7 +1098,9 @@
       document.getElementById("pub-pf-body").innerHTML = "Loading...";
       modal.classList.add("open");
 
-      const resp = await apiFetch(`/api/listings/portfolio/${encodeURIComponent(uid)}`);
+      const resp = await fetch(apiUrl(`/api/listings/portfolio/${encodeURIComponent(uid)}`), {
+        cache: "no-store"
+      });
       const data = await resp.json().catch(() => ({}));
       const reviews = Array.isArray(data.reviews) ? data.reviews : [];
       document.getElementById("pub-pf-body").innerHTML = `
@@ -1140,8 +1151,9 @@
       }
       const rating = Number(document.getElementById("review-rating").value);
       const comment = document.getElementById("review-note").value.trim();
-      const resp = await apiFetch("/api/listings/reviews", {
+      const resp = await fetch(apiUrl("/api/listings/reviews"), {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sellerUid: activeListingForModal.sellerUid,
@@ -1169,7 +1181,9 @@
       unauth.style.display = "none";
       content.style.display = "block";
 
-      const resp = await apiFetch(`/api/listings/portfolio/${encodeURIComponent(currentUser.uid)}`);
+      const resp = await fetch(apiUrl(`/api/listings/portfolio/${encodeURIComponent(currentUser.uid)}`), {
+        cache: "no-store"
+      });
       const data = await resp.json().catch(() => ({}));
       const summary = data.user || currentUser;
 
@@ -1224,17 +1238,18 @@
         return;
       }
       if (!window.Pi || IS_SANDBOX) {
-        const resp = await apiFetch("/api/payments/sandbox-upgrade", {
+        const resp = await fetch(apiUrl("/api/payments/sandbox-upgrade"), {
           method: "POST",
+          cache: "no-store",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ uid: currentUser.uid, purpose, amountPi, slotsAdded: 0 })
         });
         const data = await resp.json().catch(() => ({}));
         if (data.user) {
           currentUser = data.user;
-          persistSession(currentAuth, currentUser);
+          saveSessionCache(currentAuth, currentUser);
         }
-        updateUserBadge();
+        applyUserBadgeUI();
         loadMyPortfolio();
         setStatus(data.message || "Plan updated.");
         return;
@@ -1248,24 +1263,26 @@
         },
         {
           onReadyForServerApproval: async (paymentId) => {
-            await apiFetch("/api/payments/approve", {
+            await fetch(apiUrl("/api/payments/approve"), {
               method: "POST",
+              cache: "no-store",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ paymentId, uid: currentUser.uid, purpose, amountPi })
             });
           },
           onReadyForServerCompletion: async (paymentId, txid) => {
-            const resp = await apiFetch("/api/payments/complete", {
+            const resp = await fetch(apiUrl("/api/payments/complete"), {
               method: "POST",
+              cache: "no-store",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ paymentId, txid, uid: currentUser.uid, purpose, amountPi })
             });
             const data = await resp.json().catch(() => ({}));
             if (data.user) {
               currentUser = data.user;
-              persistSession(currentAuth, currentUser);
+              saveSessionCache(currentAuth, currentUser);
             }
-            updateUserBadge();
+            applyUserBadgeUI();
             loadMyPortfolio();
             setStatus("Pi payment completed and plan activated!");
           },
@@ -1281,23 +1298,10 @@
       await buyPlan("extra_slots", totalPi, `SmallCart +${qty} Listing Slot(s)`);
     }
 
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function escapeAttr(str) {
-      return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
-    }
-
-    // Cross-tab auth synchronization in Pi Browser
     window.addEventListener("storage", (event) => {
-      if (event.key === SESSION_STORAGE_KEY || event.key === USER_STORAGE_KEY) {
-        restoreSession();
-        updateUserBadge();
+      if (event.key === SMALLCART_AUTH_KEY || event.key === SMALLCART_USER_KEY) {
+        loadSessionCache();
+        applyUserBadgeUI();
         renderMyListings();
         if (document.getElementById("tab-portfolio").classList.contains("active")) {
           loadMyPortfolio();
@@ -1305,17 +1309,10 @@
       }
     });
 
-    window.addEventListener("DOMContentLoaded", async () => {
-      restoreSession();
-      updateUserBadge();
-      await loadListings();
-      if (currentAuth?.accessToken && !IS_SANDBOX && window.Pi) {
-        try {
-          await syncSessionWithBackend(currentAuth);
-        } catch (_) {
-          // Keep cached user display if token refresh needs user tap
-        }
-      }
+    window.addEventListener("DOMContentLoaded", () => {
+      loadSessionCache();
+      applyUserBadgeUI();
+      loadListings();
     });
   </script>
 </body>
