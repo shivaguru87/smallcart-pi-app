@@ -495,6 +495,23 @@ async function piPlatformRequest(endpointPath, method = "POST", body = null) {
   return json;
 }
 
+async function verifyRewardedAd(adId) {
+  if (!adId || typeof adId !== "string") {
+    return { ok: false, error: "Missing rewarded adId." };
+  }
+  const status = await piPlatformRequest(
+    `/ads_network/status/${encodeURIComponent(adId.trim())}`,
+    "GET"
+  );
+  if (status?.mediator_ack_status !== "granted") {
+    return {
+      ok: false,
+      error: `Rewarded ad not granted (status: ${status?.mediator_ack_status || "unknown"}).`
+    };
+  }
+  return { ok: true, status };
+}
+
 // Temporary reset endpoint (ONLY works while DEMO_MODE=true)
 app.post("/api/auth/reset-free-trial", async (req, res) => {
   try {
@@ -638,12 +655,18 @@ app.patch("/api/listings/:id", async (req, res) => {
     const seller = db.users[item.sellerUid];
     const founder = isFounderUser(seller);
 
-    if (!founder && !b.adWatched) {
-      return res.status(402).json({
+    if (!founder) {
+      const adCheck = await verifyRewardedAd(b.adId).catch((err) => ({
         ok: false,
-        requiresAd: true,
-        error: "Please watch the Pi rewarded ad to save edits to your listing."
-      });
+        error: err.message
+      }));
+      if (!adCheck.ok) {
+        return res.status(402).json({
+          ok: false,
+          requiresAd: true,
+          error: adCheck.error || "Please watch the Pi rewarded ad to save edits to your listing."
+        });
+      }
     }
 
     if (typeof b.title === "string" && b.title.trim()) item.title = b.title.trim();
@@ -809,7 +832,8 @@ const sharedHelpers = {
   saveDbToPg,
   getUserSummary,
   verifyPiAccessToken,
-  piPlatformRequest
+  piPlatformRequest,
+  verifyRewardedAd
 };
 
 // Enrich every marketplace listing with Founder badge & Trust Score
