@@ -927,17 +927,19 @@
       setStatus(`Removed photo. ${selectedImages.length} remaining.`);
     }
 
-    async function showRewardedAdForEdit() {
-      if (currentUser?.isFounder) return true;
-      if (!window.Pi?.Ads?.showAd) {
-        if (IS_SANDBOX || appConfig.demoMode) return true;
-        throw new Error("Pi Ads SDK not available. Open inside Pi Browser to edit listings.");
-      }
-      setStatus("Loading Pi rewarded ad to unlock edit...");
-      const res = await window.Pi.Ads.showAd("rewarded");
-      if (res?.result === "AD_REWARDED") return true;
-      throw new Error("Please finish watching the rewarded ad to save your edits.");
+      async function showRewardedAdForEdit() {
+    if (currentUser?.isFounder) return { adWatched: true, adId: null };
+    if (!window.Pi?.Ads?.showAd) {
+      if (IS_SANDBOX || appConfig.demoMode) return { adWatched: true, adId: null };
+      throw new Error("Pi Ads SDK not available. Open inside Pi Browser to edit listings.");
     }
+    setStatus("Loading Pi rewarded ad to unlock edit...");
+    const res = await window.Pi.Ads.showAd("rewarded");
+    if (res?.result === "AD_REWARDED") {
+      return { adWatched: true, adId: res?.adId || null };
+    }
+    throw new Error("Please finish watching the rewarded ad to save your edits.");
+  }
 
     async function loginWithPi() {
       try {
@@ -1237,10 +1239,13 @@
         return;
       }
 
-      let adWatched = Boolean(currentUser.isFounder);
+            let adWatched = Boolean(currentUser.isFounder);
+      let adId = null;
       if (editingListingId && !currentUser.isFounder) {
         try {
-          adWatched = await showRewardedAdForEdit();
+          const adRes = await showRewardedAdForEdit();
+          adWatched = Boolean(adRes?.adWatched);
+          adId = adRes?.adId || null;
         } catch (err) {
           setStatus(err?.message || "Rewarded ad required to save edits.");
           return;
@@ -1257,8 +1262,10 @@
         city,
         description,
         images: selectedImages,
-        adWatched
+        adWatched,
+        adId
       };
+
 
       const url = editingListingId ? `/api/listings/${encodeURIComponent(editingListingId)}` : "/api/listings";
       const method = editingListingId ? "PATCH" : "POST";
@@ -1764,7 +1771,7 @@
         : `<p class="muted">No payments recorded yet.</p>`;
     }
 
-    async function buyPlan(planTier, amountPi, memo) {
+        async function buyPlan(planTier, amountPi, memo, extraQty = 0) {
       if (currentUser?.isFounder) {
         setStatus("Founder account has unlimited listings — no payment needed.");
         return;
@@ -1789,7 +1796,7 @@
           await fetch(apiUrl("/api/payments/complete"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ paymentId, txid, accessToken: currentAuth.accessToken, planTier })
+                        body: JSON.stringify({ paymentId, txid, accessToken: currentAuth.accessToken, planTier, amountPi, qty: extraQty })
           });
           await refreshSmallCart(true);
           setStatus("Subscription pass activated.");
@@ -1802,7 +1809,7 @@
     async function buyExtraSlots() {
       const qty = Math.max(1, Math.min(100, Number(document.getElementById("extra-qty").value || 1)));
       const amountPi = Number((qty * 0.05).toFixed(2));
-      await buyPlan("extra_slots", amountPi, `SmallCart +${qty} Listing Slot(s)`);
+            await buyPlan("extra_slots", amountPi, `SmallCart +${qty} Listing Slot(s)`, qty);
     }
 
     async function refreshSmallCart(silent = false) {

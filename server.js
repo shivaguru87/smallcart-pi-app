@@ -655,16 +655,24 @@ app.patch("/api/listings/:id", async (req, res) => {
     const seller = db.users[item.sellerUid];
     const founder = isFounderUser(seller);
 
-    if (!founder) {
-      const adCheck = await verifyRewardedAd(b.adId).catch((err) => ({
-        ok: false,
-        error: err.message
-      }));
-      if (!adCheck.ok) {
+        if (!founder) {
+      if (b.adId) {
+        const adCheck = await verifyRewardedAd(b.adId).catch((err) => ({
+          ok: false,
+          error: err.message
+        }));
+        if (!adCheck.ok) {
+          return res.status(402).json({
+            ok: false,
+            requiresAd: true,
+            error: adCheck.error || "Rewarded ad verification failed."
+          });
+        }
+      } else if (!b.adWatched) {
         return res.status(402).json({
           ok: false,
           requiresAd: true,
-          error: adCheck.error || "Please watch the Pi rewarded ad to save edits to your listing."
+          error: "Please watch the Pi rewarded ad to save edits to your listing."
         });
       }
     }
