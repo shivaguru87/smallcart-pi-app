@@ -9,7 +9,7 @@ const createPaymentsRouter = require("./routes/payments");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const PI_API_KEY = process.env.PI_API_KEY || "";
+const PI_API_KEY = (process.env.PI_API_KEY || process.env.PI_NETWORK_API_KEY || "").trim();
 const PUBLIC_DIR = path.join(__dirname, "public");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -104,7 +104,6 @@ async function initDb() {
       ALTER TABLE listings ADD COLUMN IF NOT EXISTS last_edited_at BIGINT NOT NULL DEFAULT 0;
       ALTER TABLE listings ADD COLUMN IF NOT EXISTS price_dropped BOOLEAN NOT NULL DEFAULT FALSE;
       ALTER TABLE listings ALTER COLUMN price_pi TYPE NUMERIC(18, 7);
-      ALTER TABLE payments ALTER COLUMN amount_pi TYPE NUMERIC(18, 7);
 
       CREATE TABLE IF NOT EXISTS reviews (
         id TEXT PRIMARY KEY,
@@ -124,6 +123,8 @@ async function initDb() {
         status TEXT NOT NULL,
         created_at BIGINT NOT NULL
       );
+
+      ALTER TABLE payments ALTER COLUMN amount_pi TYPE NUMERIC(18, 7);
     `);
   })().catch((err) => {
     dbInitPromise = null;
@@ -308,8 +309,10 @@ async function saveDbToPg(db) {
         `INSERT INTO payments (payment_id, uid, purpose, amount_pi, slots_added, status, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (payment_id) DO UPDATE SET
+           purpose = EXCLUDED.purpose,
+           amount_pi = GREATEST(payments.amount_pi, EXCLUDED.amount_pi),
            status = EXCLUDED.status,
-           slots_added = EXCLUDED.slots_added`,
+           slots_added = GREATEST(payments.slots_added, EXCLUDED.slots_added)`,
         [
           pay.paymentId || pay.id,
           pay.uid,
@@ -406,16 +409,19 @@ function getUserSummary(user, db) {
     baseLimit = 999999;
   } else if (planActive) {
     if (user.planTier === "free_trial") baseLimit = 5;
-    else if (user.planTier === "starter_1pi") baseLimit = 20;
-    else if (user.planTier === "pro_2pi") baseLimit = 50;
+    else if (user.planTier === "starter_1pi" || user.planTier === "plan_1pi") baseLimit = 20;
+    else if (user.planTier === "pro_2pi" || user.planTier === "plan_2pi") baseLimit = 50;
   }
 
   const extraSlots = Number(user.extraSlots || 0);
   const maxActiveListings = founder ? 999999 : (baseLimit + extraSlots);
   const activeCount = db.listings.filter(
-    (item) => item.sellerUid === user.uid && item.status === "active"
+    (item) => item.sellerUid === user.uid && String(item.status || "active").toLowerCase() === "active"
   ).length;
-  const listingsUsed = Math.max(Number(user.listingsUsed || 0), activeCount);
+  const soldItemsCount = db.listings.filter(
+    (item) => item.sellerUid === user.uid && String(item.status || "").toLowerCase() === "sold"
+  ).length;
+  const listingsUsed = Math.max(Number(user.listingsUsed || 0), activeCount + soldItemsCount);
 
   const userReviews = db.reviews.filter((r) => r.sellerUid === user.uid);
   const ratingAvg =
@@ -440,7 +446,7 @@ function getUserSummary(user, db) {
     activeCount,
     listingsUsed,
     remainingSlots: founder ? 999999 : Math.max(0, maxActiveListings - listingsUsed),
-    soldCount: Number(user.soldCount || 0),
+    soldCount: Math.max(Number(user.soldCount || 0), soldItemsCount),
     dealsCount: Number(user.dealsCount || 0),
     totalListingViews: Number(user.totalListingViews || 0),
     portfolioViews: Number(user.portfolioViews || 0),
@@ -472,7 +478,7 @@ async function verifyPiAccessToken(accessToken) {
 
 async function piPlatformRequest(endpointPath, method = "POST", body = null) {
   if (!PI_API_KEY) {
-    throw new Error("PI_API_KEY is missing in .env");
+    throw new Error("PI_API_KEY (or PI_NETWORK_API_KEY) is missing in environment variables");
   }
   const resp = await fetch(`https://api.minepi.com/v2${endpointPath}`, {
     method,
@@ -484,7 +490,7 @@ async function piPlatformRequest(endpointPath, method = "POST", body = null) {
   });
   const json = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    throw new Error(json.error || `Pi API error (${resp.status})`);
+    throw new Error(json.error || json.message || `Pi API error (${resp.status})`);
   }
   return json;
 }
@@ -506,10 +512,11 @@ app.post("/api/auth/reset-free-trial", async (req, res) => {
     user.planTier = "free_trial";
     user.planExpiresAt = now + 30 * DAY_MS;
     user.listingsUsed = 0;
+    user.soldCount = 0;
 
     if (pool) {
       await pool.query(
-        "UPDATE users SET plan_tier = $1, plan_expires_at = $2, listings_used = 0 WHERE uid = $3",
+        "UPDATE users SET plan_tier = $1, plan_expires_at = $2, listings_used = 0, sold_count = 0 WHERE uid = $3",
         ["free_trial", user.planExpiresAt, uid]
       );
     }
@@ -751,7 +758,7 @@ app.get("/api/listings/portfolio/:uid", async (req, res) => {
     const soldListings = db.listings.filter(
       (l) => l.sellerUid === targetUid && String(l.status || "").toLowerCase() === "sold"
     );
-            const sellerReviews = db.reviews
+    const sellerReviews = db.reviews
       .filter((r) => r.sellerUid === targetUid)
       .map((r) => ({
         ...r,
@@ -870,6 +877,87 @@ app.post("/api/reviews", async (req, res) => {
   }
 });
 
+// Direct Pi payment approval & completion endpoints (if not handled inside routes/payments.js)
+app.post("/api/payments/approve", async (req, res) => {
+  try {
+    const { paymentId, accessToken } = req.body || {};
+    if (!paymentId || !accessToken) {
+      return res.status(400).json({ ok: false, error: "paymentId and accessToken are required" });
+    }
+    await verifyPiAccessToken(accessToken);
+    const approved = await piPlatformRequest(`/payments/${encodeURIComponent(paymentId)}/approve`, "POST");
+    return res.json({ ok: true, payment: approved });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/payments/complete", async (req, res) => {
+  try {
+    const { paymentId, txid, accessToken, planTier, amountPi, qty } = req.body || {};
+    if (!paymentId || !txid || !accessToken) {
+      return res.status(400).json({ ok: false, error: "paymentId, txid, and accessToken are required" });
+    }
+
+    const me = await verifyPiAccessToken(accessToken);
+    const completed = await piPlatformRequest(
+      `/payments/${encodeURIComponent(paymentId)}/complete`,
+      "POST",
+      { txid }
+    );
+
+    const db = loadDb();
+    const user = db.users[me.uid];
+    if (!user) {
+      return res.status(404).json({ ok: false, error: "User profile not found" });
+    }
+
+    const verifiedAmount = Number(completed?.amount ?? amountPi ?? 0);
+    const tier = String(planTier || completed?.metadata?.planTier || "extra_slots");
+    let slotsAdded = 0;
+    let purpose = tier;
+
+    if (tier === "extra_slots") {
+      const requestedQty = Number(qty || 0);
+      slotsAdded = requestedQty > 0
+        ? requestedQty
+        : Math.max(1, Math.round(verifiedAmount / SLOT_PRICE_PI));
+      user.extraSlots = Number(user.extraSlots || 0) + slotsAdded;
+      purpose = `+${slotsAdded} Extra Slot(s)`;
+    } else if (tier === "plan_1pi" || tier === "starter_1pi") {
+      user.planTier = "starter_1pi";
+      user.planExpiresAt = Math.max(Number(user.planExpiresAt || 0), Date.now()) + 30 * DAY_MS;
+      purpose = "1 π / mo Pass (20 Slots)";
+    } else if (tier === "plan_2pi" || tier === "pro_2pi") {
+      user.planTier = "pro_2pi";
+      user.planExpiresAt = Math.max(Number(user.planExpiresAt || 0), Date.now()) + 30 * DAY_MS;
+      purpose = "2 π / mo Pass (50 Slots)";
+    }
+
+    const existingIdx = db.payments.findIndex((p) => (p.paymentId || p.id) === paymentId);
+    const paymentRecord = {
+      paymentId,
+      uid: user.uid,
+      purpose,
+      amountPi: verifiedAmount,
+      slotsAdded,
+      status: "completed",
+      createdAt: Date.now()
+    };
+    if (existingIdx >= 0) db.payments[existingIdx] = paymentRecord;
+    else db.payments.unshift(paymentRecord);
+
+    await saveDbAsync(db);
+
+    return res.json({
+      ok: true,
+      payment: paymentRecord,
+      user: getUserSummary(user, db)
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 app.use("/api/auth", createAuthRouter(sharedHelpers));
 app.use("/api/listings", createListingsRouter(sharedHelpers));
