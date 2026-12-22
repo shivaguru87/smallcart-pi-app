@@ -5,6 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SmallCart — Local Pi Meetup Marketplace</title>
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<script>
+  (function () {
+    const ua = navigator.userAgent || "";
+    const isPiBrowser = /PiBrowser/i.test(ua);
+    const isLocalhost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+
+    // Do nothing if already inside Pi Browser or testing locally
+    if (isPiBrowser || isLocalhost) return;
+
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    const targetPath = window.location.pathname + window.location.search + window.location.hash;
+
+    if (isMobile) {
+      // Open inside Pi Browser on mobile
+      window.location.replace("pi://smallcart.store" + targetPath);
+
+      // Fallback after 1.5s if Pi Browser isn't installed on the phone
+      setTimeout(function () {
+        if (!document.hidden) {
+          window.location.replace("https://minepi.com/pi-browser/");
+        }
+      }, 1500);
+    } else {
+      // Desktop browsers -> Pi Browser download page
+      window.location.replace("https://minepi.com/pi-browser/");
+    }
+  })();
+</script>
+
   <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; padding-bottom: 48px; }
