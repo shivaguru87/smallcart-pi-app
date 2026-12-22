@@ -5,35 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SmallCart — Local Pi Meetup Marketplace</title>
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-<script>
-  (function () {
-    const ua = navigator.userAgent || "";
-    const isPiBrowser = /PiBrowser/i.test(ua);
-    const isLocalhost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
-
-    // Do nothing if already inside Pi Browser or testing locally
-    if (isPiBrowser || isLocalhost) return;
-
-    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-    const targetPath = window.location.pathname + window.location.search + window.location.hash;
-
-    if (isMobile) {
-      // Open inside Pi Browser on mobile
-      window.location.replace("pi://smallcart.store" + targetPath);
-
-      // Fallback after 1.5s if Pi Browser isn't installed on the phone
-      setTimeout(function () {
-        if (!document.hidden) {
-          window.location.replace("https://minepi.com/pi-browser/");
-        }
-      }, 1500);
-    } else {
-      // Desktop browsers -> Pi Browser download page
-      window.location.replace("https://minepi.com/pi-browser/");
-    }
-  })();
-</script>
-
   <style>
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; padding-bottom: 48px; }
@@ -970,12 +941,35 @@
     throw new Error("Please finish watching the rewarded ad to save your edits.");
   }
 
+        function redirectToPiBrowser() {
+      const ua = navigator.userAgent || "";
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+      const targetPath = window.location.pathname + window.location.search + window.location.hash;
+
+      if (isMobile) {
+        setStatus("Opening SmallCart in Pi Browser...");
+        window.location.href = "pi://smallcart.store" + targetPath;
+        setTimeout(() => {
+          if (!document.hidden) {
+            window.location.href = "https://minepi.com/pi-browser/";
+          }
+        }, 1500);
+      } else {
+        setStatus("Redirecting to Pi Browser download page...");
+        window.location.href = "https://minepi.com/pi-browser/";
+      }
+    }
+
     async function loginWithPi() {
       try {
-        if (!window.Pi) {
-          setStatus("Pi SDK not available. Open inside Pi Browser.");
+        const isPiBrowser = /PiBrowser/i.test(navigator.userAgent || "");
+        const isLocalhost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+
+        if (!window.Pi || (!isPiBrowser && !isLocalhost)) {
+          redirectToPiBrowser();
           return;
         }
+
         setStatus("Authenticating with Pi Network...");
         const scopes = ["username", "payments"];
         const auth = await window.Pi.authenticate(scopes, (incompletePayment) => {
